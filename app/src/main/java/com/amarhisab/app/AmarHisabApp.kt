@@ -1,13 +1,16 @@
 package com.amarhisab.app
 
 import android.app.Application
+import com.amarhisab.app.di.AppContainer
 
-/**
- * Application entry point. In Part 2 this will create the Room database
- * and repositories (manual dependency injection, no extra libraries).
- */
 class AmarHisabApp : Application() {
+
+    /** Shared dependencies. Set in onCreate, read-only everywhere else. */
+    lateinit var container: AppContainer
+        private set
+
     override fun onCreate() {
         super.onCreate()
+        container = AppContainer(this)
     }
 }
