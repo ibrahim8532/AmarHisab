@@ -55,7 +55,8 @@ enum class BlockReason {
     PAYMENT_EXCEEDS_OUTSTANDING,
     PAYMENT_ALREADY_SAVED,
     BUSINESS_HAS_OUTSTANDING_DUES,
-    BUSINESS_HAS_FINANCIAL_RECORDS
+    BUSINESS_HAS_FINANCIAL_RECORDS,
+    CATEGORY_IN_USE
 }
 
 // ---------- Small helpers for chaining results ----------
