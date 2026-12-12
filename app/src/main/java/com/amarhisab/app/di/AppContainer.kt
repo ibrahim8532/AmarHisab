@@ -10,15 +10,22 @@ import com.amarhisab.app.data.database.ExpenseCategoryDao
 import com.amarhisab.app.data.database.IncomeCategoryDao
 import com.amarhisab.app.data.database.PaymentDao
 import com.amarhisab.app.data.database.TransactionDao
+import com.amarhisab.app.data.repositories.AppSettingsRepository
+import com.amarhisab.app.data.repositories.BusinessRepository
+import com.amarhisab.app.data.repositories.CategoryRepository
+import com.amarhisab.app.data.repositories.CustomerRepository
+import com.amarhisab.app.data.repositories.DueRepository
+import com.amarhisab.app.data.repositories.PaymentRepository
+import com.amarhisab.app.data.repositories.TransactionRepository
 
 /**
  * Manual dependency container. Created once by AmarHisabApp.
  *
  * It only ever uses the application context (never an Activity), and it gets the
  * database from AmarHisabDatabase.getInstance, so there is exactly one database.
- * The database file is opened lazily on first use, which keeps app start-up fast.
- *
- * Repositories (Section 2D) will be added here.
+ * The database file and every repository are created lazily on first use, which
+ * keeps app start-up fast. Every repository receives this same database instance;
+ * their IO dispatcher and clock use the defaults defined in each repository.
  */
 class AppContainer(context: Context) {
 
@@ -27,6 +34,8 @@ class AppContainer(context: Context) {
     val database: AmarHisabDatabase by lazy {
         AmarHisabDatabase.getInstance(appContext)
     }
+
+    // ---------- DAOs ----------
 
     val businessDao: BusinessDao
         get() = database.businessDao()
@@ -51,4 +60,34 @@ class AppContainer(context: Context) {
 
     val appSettingsDao: AppSettingsDao
         get() = database.appSettingsDao()
+
+    // ---------- Repositories (used by ViewModels) ----------
+
+    val businessRepository: BusinessRepository by lazy {
+        BusinessRepository(database)
+    }
+
+    val appSettingsRepository: AppSettingsRepository by lazy {
+        AppSettingsRepository(database)
+    }
+
+    val customerRepository: CustomerRepository by lazy {
+        CustomerRepository(database)
+    }
+
+    val categoryRepository: CategoryRepository by lazy {
+        CategoryRepository(database)
+    }
+
+    val transactionRepository: TransactionRepository by lazy {
+        TransactionRepository(database)
+    }
+
+    val dueRepository: DueRepository by lazy {
+        DueRepository(database)
+    }
+
+    val paymentRepository: PaymentRepository by lazy {
+        PaymentRepository(database)
+    }
 }
