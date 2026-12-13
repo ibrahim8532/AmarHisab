@@ -15,7 +15,9 @@ import kotlinx.coroutines.flow.Flow
  *
  * - [quantityMilli]: parse the typed text with Quantity.parse first (thousandths).
  * - [unitPricePoisha]: parse the typed text with Validators.amountText first.
- * - The total is NOT part of the input: it is always calculated here as
+ * - The unit is NOT part of the input: it is read from the product inside the save
+ *   transaction, so it can never be out of date.
+ * - The total is NOT part of the input either: it is always calculated here as
  *   unit price x quantity, so the saved income can never disagree with its lines.
  * - [categoryId] must be an income category; [customerId] is optional.
  * - [transactionDate]: date and time, epoch milliseconds.
@@ -45,8 +47,9 @@ data class SaleResult(
  * - The product line (SaleItem) is written in the same database transaction. If it
  *   fails for any reason, the income row is rolled back too, so there is never an
  *   income without its sale line, or the reverse.
- * - The product name is copied into the line, so renaming or deleting the product
- *   later does not change old sales.
+ * - The product's name and unit are copied into the line, so renaming the product
+ *   or changing its unit later does not change old sales.
+ * - The quantity must suit the product's unit (a whole number for pieces).
  * - Writes run on [ioDispatcher] through repoCall, never on the main thread.
  */
 class SaleRepository(
@@ -70,6 +73,8 @@ class SaleRepository(
      * Saves a sale. Failure kinds:
      * - quantity not above 0, above the maximum, price invalid, or the total is 0 or too
      *   large: Validation(AMOUNT, OUT_OF_RANGE)
+     * - quantity not allowed for the product's unit (for example 2.5 pieces):
+     *   Validation(AMOUNT, INVALID)
      * - product missing, deleted, or from another business: NotFound
      * - anything TransactionRepository.addTransaction refuses (date, category,
      *   customer, note, business): passed through unchanged
@@ -89,6 +94,13 @@ class SaleRepository(
                 val product = productDao.getById(businessId, input.productId)
                 if (product == null || product.isDeleted) {
                     return@withTransaction RepoResult.Failure(RepoError.NotFound)
+                }
+
+                // The quantity must suit this product's unit (pieces: whole numbers).
+                if (!product.unit.accepts(input.quantityMilli)) {
+                    return@withTransaction RepoResult.Failure(
+                        RepoError.Validation(ValidationField.AMOUNT, ValidationProblem.INVALID)
+                    )
                 }
 
                 val income = transactionRepository.addTransaction(
@@ -114,6 +126,7 @@ class SaleRepository(
                         transactionId = transactionId,
                         productId = product.id,
                         productName = product.name,
+                        unit = product.unit,
                         quantityMilli = input.quantityMilli,
                         unitPricePoisha = unitPrice,
                         createdAt = clock.nowMillis()
