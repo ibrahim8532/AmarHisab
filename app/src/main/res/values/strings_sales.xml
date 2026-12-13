@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common buttons -->
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_undo">Undo</string>
+    <string name="cd_back">Go back</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_total_balance">Total balance</string>
+    <string name="dashboard_total_income">Total income</string>
+    <string name="dashboard_total_expense">Total expenses</string>
+    <string name="dashboard_receivables">Total receivables</string>
+    <string name="dashboard_payables">Total payables</string>
+    <string name="dashboard_loading">Loading…</string>
+    <string name="action_add_income">Add income</string>
+    <string name="action_manage_products">Product list</string>
+
+    <!-- First-time business setup -->
+    <string name="setup_title">First, create your business</string>
+    <string name="setup_description">Enter your business name. You can change it later.</string>
+    <string name="setup_business_name_label">Business name</string>
+    <string name="setup_create">Create business</string>
+
+    <!-- Sale form -->
+    <string name="sale_form_title">Add income</string>
+    <string name="sale_product_label">Product</string>
+    <string name="sale_product_none">Choose a product</string>
+    <string name="sale_no_products">There are no products. Add a product in the product list first.</string>
+    <string name="sale_quantity_label">Quantity sold</string>
+    <string name="sale_unit_price_label">Price per unit (৳)</string>
+    <string name="sale_total_label">Total amount</string>
+    <string name="sale_total_placeholder">Calculated from quantity and price</string>
+    <string name="sale_date_label">Date</string>
+    <string name="sale_payment_method_label">Payment method</string>
+    <string name="sale_category_label">Income category</string>
+    <string name="sale_category_none">No category</string>
+    <string name="sale_customer_label">Customer (optional)</string>
+    <string name="sale_customer_none">No customer</string>
+    <string name="sale_note_label">Note (optional)</string>
+    <string name="sale_saved">Income saved</string>
+
+    <!-- Payment methods -->
+    <string name="payment_method_cash">Cash</string>
+    <string name="payment_method_bkash">bKash</string>
+    <string name="payment_method_nagad">Nagad</string>
+    <string name="payment_method_rocket">Rocket</string>
+    <string name="payment_method_bank">Bank</string>
+    <string name="payment_method_card">Card</string>
+    <string name="payment_method_other">Other</string>
+
+    <!-- Product list -->
+    <string name="products_title">Product list</string>
+    <string name="products_empty">No products yet. Tap “Add product”.</string>
+    <string name="products_add">Add product</string>
+    <string name="product_dialog_add_title">New product</string>
+    <string name="product_dialog_edit_title">Edit product</string>
+    <string name="product_name_label">Product name</string>
+    <string name="product_price_label">Price per unit (optional)</string>
+    <string name="product_price_format">Price: %1$s</string>
+    <string name="product_delete_title">Delete this product?</string>
+    <string name="product_delete_message">“%1$s” will be removed from the list. Past sales stay unchanged.</string>
+    <string name="product_saved">Product saved</string>
+    <string name="product_deleted">Product deleted</string>
+
+    <!-- Form errors -->
+    <string name="error_required">Please fill in this field</string>
+    <string name="error_too_long">The text is too long</string>
+    <string name="error_invalid">This value is not valid</string>
+    <string name="error_duplicate">This name already exists</string>
+    <string name="error_out_of_range">This value is out of range</string>
+    <string name="error_not_found">The record could not be found</string>
+    <string name="error_unexpected">Something went wrong. Please try again.</string>
+    <string name="error_quantity_invalid">Enter a valid quantity (for example 5 or 2.5)</string>
+    <string name="error_price_invalid">Enter a valid price (for example 10 or 12.50)</string>
+    <string name="error_select_product">Choose a product</string>
+    <string name="error_category_invalid">This category is not valid</string>
+    <string name="error_customer_invalid">This customer is not valid</string>
+
+    <!-- Blocked actions -->
+    <string name="blocked_generic">This action is not possible right now.</string>
+    <string name="blocked_customer_has_dues">This customer has unpaid dues, so it cannot be deleted.</string>
+    <string name="blocked_due_has_payments">This has payments, so it cannot be deleted. Void the payments first.</string>
+    <string name="blocked_payment_exceeds">A payment cannot be more than the amount still due.</string>
+    <string name="blocked_payment_saved">This payment was already saved.</string>
+    <string name="blocked_business_has_dues">This business still has unpaid receivables or payables, so it cannot be deleted.</string>
+    <string name="blocked_business_has_records">This business has accounting records, so it cannot be deleted.</string>
+    <string name="blocked_category_in_use">This category is used by transactions, so it cannot be deleted.</string>
+
+    <!-- Default categories and products for a new business -->
+    <string name="default_income_sales">Sales</string>
+    <string name="default_income_other">Other income</string>
+    <string name="default_expense_raw_material">Raw materials</string>
+    <string name="default_expense_salary">Staff salary</string>
+    <string name="default_expense_rent">Shop rent</string>
+    <string name="default_expense_utilities">Electricity and gas</string>
+    <string name="default_expense_transport">Transport</string>
+    <string name="default_expense_other">Other expenses</string>
+    <string name="default_product_puri">Puri</string>
+    <string name="default_product_mola_singara">Mola singara</string>
+    <string name="default_product_onion">Onion</string>
+</resources>
