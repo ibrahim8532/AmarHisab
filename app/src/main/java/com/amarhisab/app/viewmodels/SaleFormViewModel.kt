@@ -8,26 +8,25 @@ import com.amarhisab.app.data.models.Customer
 import com.amarhisab.app.data.models.IncomeCategory
 import com.amarhisab.app.data.models.PaymentMethod
 import com.amarhisab.app.data.models.Product
+import com.amarhisab.app.data.models.ProductUnit
 import com.amarhisab.app.data.repositories.AppSettingsRepository
 import com.amarhisab.app.data.repositories.CategoryRepository
 import com.amarhisab.app.data.repositories.CustomerRepository
 import com.amarhisab.app.data.repositories.ProductRepository
-import com.amarhisab.app.data.repositories.RepoError
 import com.amarhisab.app.data.repositories.RepoResult
 import com.amarhisab.app.data.repositories.SaleInput
 import com.amarhisab.app.data.repositories.SaleRepository
 import com.amarhisab.app.data.repositories.ValidationField
 import com.amarhisab.app.data.repositories.Validators
-import com.amarhisab.app.data.repositories.toMessageRes
-import com.amarhisab.app.data.models.ProductUnit
+import com.amarhisab.app.ui.toMessageRes
 import com.amarhisab.app.utils.Quantity
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.util.Calendar
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -40,18 +39,15 @@ data class SaleFormUiState(
     val products: List<Product> = emptyList(),
     val categories: List<IncomeCategory> = emptyList(),
     val customers: List<Customer> = emptyList(),
-
     val selectedProductId: Long? = null,
     val quantityText: String = "1",
     val unitPriceText: String = "",
     val totalPoisha: Long = 0L,
-
     val selectedDate: Long = System.currentTimeMillis(),
     val paymentMethod: PaymentMethod = PaymentMethod.CASH,
     val selectedCategoryId: Long? = null,
     val selectedCustomerId: Long? = null,
     val note: String = "",
-
     val errorRes: Int? = null,
     val isSaving: Boolean = false,
     val saved: Boolean = false
@@ -94,6 +90,7 @@ private data class SaleFormValues(
     val saved: Boolean = false
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SaleFormViewModel(
     private val appSettingsRepository: AppSettingsRepository,
     private val productRepository: ProductRepository,
@@ -132,20 +129,25 @@ class SaleFormViewModel(
                 it.id == values.selectedProductId
             } ?: lists.products.firstOrNull()
 
+            val priceText = values.unitPriceText.ifBlank {
+                product?.defaultUnitPricePoisha
+                    ?.let(::formatPoisha)
+                    .orEmpty()
+            }
+
             val quantityMilli = Quantity.parse(values.quantityText)
-            val unitPricePoisha = parseAmountPoisha(values.unitPriceText)
+            val unitPricePoisha = parseAmountPoisha(priceText)
 
             val total = if (
                 quantityMilli != null &&
                 product != null &&
                 product.unit.accepts(quantityMilli) &&
-                unitPricePoisha != null &&
-                unitPricePoisha > 0L
+                unitPricePoisha != null
             ) {
                 Quantity.lineTotalPoisha(
-                    quantityMilli,
-                    unitPricePoisha
-                )
+                    unitPricePoisha,
+                    quantityMilli
+                ) ?: 0L
             } else {
                 0L
             }
@@ -158,7 +160,7 @@ class SaleFormViewModel(
                 customers = lists.customers,
                 selectedProductId = product?.id,
                 quantityText = values.quantityText,
-                unitPriceText = values.unitPriceText,
+                unitPriceText = priceText,
                 totalPoisha = total,
                 selectedDate = values.selectedDate,
                 paymentMethod = values.paymentMethod,
@@ -183,7 +185,9 @@ class SaleFormViewModel(
 
         form.value = form.value.copy(
             selectedProductId = productId,
-            unitPriceText = formatPoisha(product.defaultUnitPricePoisha),
+            unitPriceText = formatPoisha(
+                product.defaultUnitPricePoisha
+            ),
             errorRes = null,
             saved = false
         )
@@ -252,7 +256,7 @@ class SaleFormViewModel(
     fun save() {
         val state = uiState.value
 
-        if (state.isSaving) return
+        if (state.isSaving || form.value.isSaving) return
 
         val businessId = state.businessId
         if (businessId == null) {
@@ -277,23 +281,22 @@ class SaleFormViewModel(
             return
         }
 
-        val unitPricePoisha = parseAmountPoisha(state.unitPriceText)
-        if (unitPricePoisha == null || unitPricePoisha <= 0L) {
-            showError(R.string.error_invalid)
-            return
+        val priceResult = Validators.amountText(state.unitPriceText)
+
+        val unitPricePoisha = when (priceResult) {
+            is RepoResult.Success -> priceResult.value
+            is RepoResult.Failure -> {
+                showError(priceResult.error.toMessageRes())
+                return
+            }
         }
 
-        val totalPoisha = try {
-            Quantity.lineTotalPoisha(
-                quantityMilli,
-                unitPricePoisha
-            )
-        } catch (_: Exception) {
-            showError(R.string.error_out_of_range)
-            return
-        }
+        val totalPoisha = Quantity.lineTotalPoisha(
+            unitPricePoisha,
+            quantityMilli
+        )
 
-        if (totalPoisha <= 0L) {
+        if (totalPoisha == null || totalPoisha <= 0L) {
             showError(R.string.error_out_of_range)
             return
         }
@@ -303,12 +306,13 @@ class SaleFormViewModel(
             state.selectedDate
         )
 
-        if (dateResult is RepoResult.Failure) {
-            showError(dateResult.error.toMessageRes())
-            return
+        val validDate = when (dateResult) {
+            is RepoResult.Success -> dateResult.value
+            is RepoResult.Failure -> {
+                showError(dateResult.error.toMessageRes())
+                return
+            }
         }
-
-        val validDate = (dateResult as RepoResult.Success).value
 
         form.value = form.value.copy(
             isSaving = true,
@@ -341,7 +345,6 @@ class SaleFormViewModel(
                             selectedDate = todayStartMillis(),
                             paymentMethod = PaymentMethod.CASH,
                             selectedCategoryId = state.selectedCategoryId,
-                            isSaving = false,
                             saved = true
                         )
                     }
@@ -353,6 +356,8 @@ class SaleFormViewModel(
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 form.value = form.value.copy(
                     isSaving = false,
@@ -383,13 +388,11 @@ class SaleFormViewModel(
         if (!validFormat.matches(normalized)) return null
 
         return try {
-            val amount = BigDecimal(normalized.replace(",", ""))
+            BigDecimal(normalized.replace(",", ""))
                 .movePointRight(2)
-                .setScale(0, RoundingMode.HALF_UP)
-
-            if (amount.signum() <= 0) return null
-            amount.longValueExact()
-        } catch (_: Exception) {
+                .longValueExact()
+                .takeIf { it > 0L }
+        } catch (_: ArithmeticException) {
             null
         }
     }
