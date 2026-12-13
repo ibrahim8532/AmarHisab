@@ -12,6 +12,8 @@ import com.amarhisab.app.data.models.DueRecord
 import com.amarhisab.app.data.models.ExpenseCategory
 import com.amarhisab.app.data.models.IncomeCategory
 import com.amarhisab.app.data.models.Payment
+import com.amarhisab.app.data.models.Product
+import com.amarhisab.app.data.models.SaleItem
 import com.amarhisab.app.data.models.TransactionRecord
 
 @Database(
@@ -23,7 +25,9 @@ import com.amarhisab.app.data.models.TransactionRecord
         TransactionRecord::class,
         DueRecord::class,
         Payment::class,
-        AppSettings::class
+        AppSettings::class,
+        Product::class,
+        SaleItem::class
     ],
     version = 1,
     exportSchema = true
@@ -38,6 +42,8 @@ abstract class AmarHisabDatabase : RoomDatabase() {
     abstract fun dueRecordDao(): DueRecordDao
     abstract fun paymentDao(): PaymentDao
     abstract fun appSettingsDao(): AppSettingsDao
+    abstract fun productDao(): ProductDao
+    abstract fun saleItemDao(): SaleItemDao
 
     companion object {
         const val DATABASE_NAME = "amar_hisab.db"
