@@ -16,24 +16,22 @@ import com.amarhisab.app.data.repositories.RepoError
 import com.amarhisab.app.data.repositories.RepoResult
 import com.amarhisab.app.data.repositories.SaleInput
 import com.amarhisab.app.data.repositories.SaleRepository
+import com.amarhisab.app.data.repositories.ValidationField
 import com.amarhisab.app.data.repositories.Validators
-import com.amarhisab.app.ui.toMessageRes
-import com.amarhisab.app.utils.Money
+import com.amarhisab.app.data.repositories.toMessageRes
+import com.amarhisab.app.data.models.ProductUnit
 import com.amarhisab.app.utils.Quantity
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.ZoneOffset
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.util.Calendar
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class SaleFormUiState(
@@ -46,9 +44,9 @@ data class SaleFormUiState(
     val selectedProductId: Long? = null,
     val quantityText: String = "1",
     val unitPriceText: String = "",
-    val totalPoisha: Long? = null,
+    val totalPoisha: Long = 0L,
 
-    val selectedDate: LocalDate = LocalDate.now(),
+    val selectedDate: Long = System.currentTimeMillis(),
     val paymentMethod: PaymentMethod = PaymentMethod.CASH,
     val selectedCategoryId: Long? = null,
     val selectedCustomerId: Long? = null,
@@ -61,17 +59,18 @@ data class SaleFormUiState(
     val selectedProduct: Product?
         get() = products.firstOrNull { it.id == selectedProductId }
 
-    val selectedProductUnit
-        get() = selectedProduct?.unit
+    val selectedProductUnit: ProductUnit
+        get() = selectedProduct?.unit ?: ProductUnit.PIECE
 
     val datePickerMillis: Long
-        get() = selectedDate.atStartOfDay(ZoneOffset.UTC)
-            .toInstant().toEpochMilli()
+        get() = selectedDate
 
     val canSave: Boolean
-        get() = businessId != null &&
-            selectedProductId != null &&
-            !isSaving
+        get() = !isLoading &&
+            !isSaving &&
+            businessId != null &&
+            selectedProduct != null &&
+            totalPoisha > 0L
 }
 
 private data class SaleLists(
@@ -85,7 +84,7 @@ private data class SaleFormValues(
     val selectedProductId: Long? = null,
     val quantityText: String = "1",
     val unitPriceText: String = "",
-    val selectedDate: LocalDate = LocalDate.now(),
+    val selectedDate: Long = todayStartMillis(),
     val paymentMethod: PaymentMethod = PaymentMethod.CASH,
     val selectedCategoryId: Long? = null,
     val selectedCustomerId: Long? = null,
@@ -105,55 +104,50 @@ class SaleFormViewModel(
 
     private val form = MutableStateFlow(SaleFormValues())
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val listsFlow: Flow<SaleLists> =
-        appSettingsRepository.observeActiveBusiness()
-            .flatMapLatest { business ->
-                if (business == null) {
-                    flowOf(SaleLists())
-                } else {
-                    combine(
-                        productRepository.observeProducts(business.id),
-                        categoryRepository.observeIncomeCategories(business.id),
-                        customerRepository.observeCustomers(business.id)
-                    ) { products, categories, customers ->
-                        SaleLists(
-                            businessId = business.id,
-                            products = products,
-                            categories = categories,
-                            customers = customers
-                        )
-                    }
+    private val listsFlow = appSettingsRepository
+        .observeActiveBusiness()
+        .flatMapLatest { business ->
+            if (business == null) {
+                flowOf(SaleLists())
+            } else {
+                combine(
+                    productRepository.observeProducts(business.id),
+                    categoryRepository.observeIncomeCategories(business.id),
+                    customerRepository.observeCustomers(business.id)
+                ) { products, categories, customers ->
+                    SaleLists(
+                        businessId = business.id,
+                        products = products,
+                        categories = categories,
+                        customers = customers
+                    )
                 }
             }
+        }
 
     val uiState: StateFlow<SaleFormUiState> =
         combine(listsFlow, form) { lists, values ->
 
-            val productId = values.selectedProductId
-                ?: lists.products.firstOrNull()?.id
+            val product = lists.products.firstOrNull {
+                it.id == values.selectedProductId
+            } ?: lists.products.firstOrNull()
 
-            val categoryId = values.selectedCategoryId
-                ?: lists.categories.firstOrNull()?.id
-
-            val selectedProduct = lists.products
-                .firstOrNull { it.id == productId }
-
-            val quantity = Quantity.parse(values.quantityText)
+            val quantityMilli = Quantity.parse(values.quantityText)
+            val unitPricePoisha = parseAmountPoisha(values.unitPriceText)
 
             val total = if (
-                selectedProduct != null &&
-                quantity != null &&
-                selectedProduct.unit.accepts(quantity)
+                quantityMilli != null &&
+                product != null &&
+                product.unit.accepts(quantityMilli) &&
+                unitPricePoisha != null &&
+                unitPricePoisha > 0L
             ) {
-                val price = Money.parse(values.unitPriceText)
-                if (price != null && price > 0L) {
-                    Quantity.lineTotalPoisha(price, quantity)
-                } else {
-                    null
-                }
+                Quantity.lineTotalPoisha(
+                    quantityMilli,
+                    unitPricePoisha
+                )
             } else {
-                null
+                0L
             }
 
             SaleFormUiState(
@@ -162,13 +156,14 @@ class SaleFormViewModel(
                 products = lists.products,
                 categories = lists.categories,
                 customers = lists.customers,
-                selectedProductId = productId,
+                selectedProductId = product?.id,
                 quantityText = values.quantityText,
                 unitPriceText = values.unitPriceText,
                 totalPoisha = total,
                 selectedDate = values.selectedDate,
                 paymentMethod = values.paymentMethod,
-                selectedCategoryId = categoryId,
+                selectedCategoryId = values.selectedCategoryId
+                    ?: lists.categories.firstOrNull()?.id,
                 selectedCustomerId = values.selectedCustomerId,
                 note = values.note,
                 errorRes = values.errorRes,
@@ -176,222 +171,259 @@ class SaleFormViewModel(
                 saved = values.saved
             )
         }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = SaleFormUiState()
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            SaleFormUiState()
         )
 
-    fun onProductSelected(productId: Long?) {
-        val product = uiState.value.products
-            .firstOrNull { it.id == productId }
+    fun onProductSelected(productId: Long) {
+        val product = uiState.value.products.firstOrNull {
+            it.id == productId
+        } ?: return
 
-        form.update {
-            it.copy(
-                selectedProductId = productId,
-                unitPriceText = product?.defaultUnitPricePoisha?.let { price ->
-                    Money.toBigDecimal(price).stripTrailingZeros().toPlainString()
-                } ?: "",
-                errorRes = null,
-                saved = false
-            )
-        }
+        form.value = form.value.copy(
+            selectedProductId = productId,
+            unitPriceText = formatPoisha(product.defaultUnitPricePoisha),
+            errorRes = null,
+            saved = false
+        )
     }
 
     fun onQuantityChanged(value: String) {
-        form.update {
-            it.copy(
-                quantityText = value,
-                errorRes = null,
-                saved = false
-            )
-        }
+        form.value = form.value.copy(
+            quantityText = value,
+            errorRes = null,
+            saved = false
+        )
     }
 
     fun onUnitPriceChanged(value: String) {
-        form.update {
-            it.copy(
-                unitPriceText = value,
-                errorRes = null,
-                saved = false
-            )
-        }
+        form.value = form.value.copy(
+            unitPriceText = value,
+            errorRes = null,
+            saved = false
+        )
     }
 
-    fun onDateSelected(dateMillis: Long?) {
-        if (dateMillis == null) return
-
-        val date = java.time.Instant.ofEpochMilli(dateMillis)
-            .atZone(ZoneOffset.UTC)
-            .toLocalDate()
-
-        form.update {
-            it.copy(
-                selectedDate = date,
-                errorRes = null,
-                saved = false
-            )
-        }
+    fun onDateSelected(value: Long) {
+        form.value = form.value.copy(
+            selectedDate = value,
+            errorRes = null,
+            saved = false
+        )
     }
 
-    fun onPaymentMethodSelected(method: PaymentMethod) {
-        form.update {
-            it.copy(
-                paymentMethod = method,
-                errorRes = null
-            )
-        }
+    fun onPaymentMethodSelected(value: PaymentMethod) {
+        form.value = form.value.copy(
+            paymentMethod = value,
+            errorRes = null
+        )
     }
 
-    fun onCategorySelected(categoryId: Long?) {
-        form.update {
-            it.copy(
-                selectedCategoryId = categoryId,
-                errorRes = null
-            )
-        }
+    fun onCategorySelected(value: Long?) {
+        form.value = form.value.copy(
+            selectedCategoryId = value,
+            errorRes = null
+        )
     }
 
-    fun onCustomerSelected(customerId: Long?) {
-        form.update {
-            it.copy(
-                selectedCustomerId = customerId,
-                errorRes = null
-            )
-        }
+    fun onCustomerSelected(value: Long?) {
+        form.value = form.value.copy(
+            selectedCustomerId = value,
+            errorRes = null
+        )
     }
 
     fun onNoteChanged(value: String) {
-        form.update {
-            it.copy(
-                note = value,
-                errorRes = null
-            )
-        }
+        form.value = form.value.copy(
+            note = value,
+            errorRes = null
+        )
     }
 
     fun clearError() {
-        form.update { it.copy(errorRes = null) }
+        form.value = form.value.copy(errorRes = null)
     }
 
     fun savedMessageShown() {
-        form.update { it.copy(saved = false) }
+        form.value = form.value.copy(saved = false)
     }
 
     fun save() {
-        if (form.value.isSaving) return
+        val state = uiState.value
+
+        if (state.isSaving) return
+
+        val businessId = state.businessId
+        if (businessId == null) {
+            showError(R.string.error_unexpected)
+            return
+        }
+
+        val product = state.selectedProduct
+        if (product == null) {
+            showError(R.string.error_required)
+            return
+        }
+
+        val quantityMilli = Quantity.parse(state.quantityText)
+        if (quantityMilli == null || quantityMilli <= 0L) {
+            showError(R.string.error_invalid)
+            return
+        }
+
+        if (!product.unit.accepts(quantityMilli)) {
+            showError(R.string.error_quantity_whole)
+            return
+        }
+
+        val unitPricePoisha = parseAmountPoisha(state.unitPriceText)
+        if (unitPricePoisha == null || unitPricePoisha <= 0L) {
+            showError(R.string.error_invalid)
+            return
+        }
+
+        val totalPoisha = try {
+            Quantity.lineTotalPoisha(
+                quantityMilli,
+                unitPricePoisha
+            )
+        } catch (_: Exception) {
+            showError(R.string.error_out_of_range)
+            return
+        }
+
+        if (totalPoisha <= 0L) {
+            showError(R.string.error_out_of_range)
+            return
+        }
+
+        val dateResult = Validators.date(
+            ValidationField.DATE,
+            state.selectedDate
+        )
+
+        if (dateResult is RepoResult.Failure) {
+            showError(dateResult.error.toMessageRes())
+            return
+        }
+
+        val validDate = (dateResult as RepoResult.Success).value
+
+        form.value = form.value.copy(
+            isSaving = true,
+            errorRes = null
+        )
 
         viewModelScope.launch {
-            val state = uiState.value
-            val businessId = state.businessId
-                ?: return@launch showError(R.string.error_not_found)
-
-            val product = state.selectedProduct
-                ?: return@launch showError(R.string.error_not_found)
-
-            val quantityMilli = Quantity.parse(state.quantityText)
-                ?: return@launch showError(R.string.error_invalid)
-
-            // Every current product is sold by PIECE.
-            // Fractional quantities such as 2.5 are not allowed.
-            if (!product.unit.accepts(quantityMilli)) {
-                return@launch showError(R.string.error_quantity_whole)
-            }
-
-            val unitPrice = when (
-                val result = Validators.amountText(state.unitPriceText)
-            ) {
-                is RepoResult.Success -> result.value
-                is RepoResult.Failure -> {
-                    return@launch showError(result.error.toMessageRes())
-                }
-            }
-
-            val transactionDate = state.selectedDate
-                .atTime(LocalTime.now())
-                .atZone(ZoneId.systemDefault())
-                .toInstant()
-                .toEpochMilli()
-
-            val validDate = when (
-                val result = Validators.date(
-                    com.amarhisab.app.data.repositories.ValidationField.DATE,
-                    transactionDate
-                )
-            ) {
-                is RepoResult.Success -> result.value
-                is RepoResult.Failure -> {
-                    return@launch showError(result.error.toMessageRes())
-                }
-            }
-
-            form.update {
-                it.copy(
-                    isSaving = true,
-                    errorRes = null,
-                    saved = false
-                )
-            }
-
             try {
-                when (
-                    val result = saleRepository.addSale(
-                        businessId = businessId,
-                        input = SaleInput(
-                            productId = product.id,
-                            quantityMilli = quantityMilli,
-                            unitPricePoisha = unitPrice,
-                            transactionDate = validDate,
-                            categoryId = state.selectedCategoryId,
-                            customerId = state.selectedCustomerId,
-                            paymentMethod = state.paymentMethod,
-                            note = state.note
-                        )
+                val result = saleRepository.addSale(
+                    businessId = businessId,
+                    input = SaleInput(
+                        productId = product.id,
+                        quantityMilli = quantityMilli,
+                        unitPricePoisha = unitPricePoisha,
+                        transactionDate = validDate,
+                        categoryId = state.selectedCategoryId,
+                        customerId = state.selectedCustomerId,
+                        paymentMethod = state.paymentMethod,
+                        note = state.note.trim().ifBlank { null }
                     )
-                ) {
+                )
+
+                when (result) {
                     is RepoResult.Success -> {
-                        form.update {
-                            it.copy(
-                                quantityText = "1",
-                                unitPriceText = product.defaultUnitPricePoisha?.let {
-                                    Money.toBigDecimal(it)
-                                        .stripTrailingZeros()
-                                        .toPlainString()
-                                } ?: "",
-                                note = "",
-                                isSaving = false,
-                                errorRes = null,
-                                saved = true
-                            )
-                        }
+                        form.value = SaleFormValues(
+                            selectedProductId = product.id,
+                            unitPriceText = formatPoisha(
+                                product.defaultUnitPricePoisha
+                            ),
+                            selectedDate = todayStartMillis(),
+                            paymentMethod = PaymentMethod.CASH,
+                            selectedCategoryId = state.selectedCategoryId,
+                            isSaving = false,
+                            saved = true
+                        )
                     }
 
                     is RepoResult.Failure -> {
-                        form.update {
-                            it.copy(
-                                isSaving = false,
-                                errorRes = result.error.toMessageRes()
-                            )
-                        }
+                        form.value = form.value.copy(
+                            isSaving = false,
+                            errorRes = result.error.toMessageRes()
+                        )
                     }
                 }
-            } catch (exception: Exception) {
-                form.update {
-                    it.copy(
-                        isSaving = false,
-                        errorRes = R.string.error_unexpected
-                    )
-                }
+            } catch (_: Exception) {
+                form.value = form.value.copy(
+                    isSaving = false,
+                    errorRes = R.string.error_unexpected
+                )
             }
         }
     }
 
-    private fun showError(resourceId: Int) {
-        form.update {
-            it.copy(
-                isSaving = false,
-                errorRes = resourceId,
-                saved = false
-            )
+    private fun showError(messageRes: Int) {
+        form.value = form.value.copy(
+            errorRes = messageRes,
+            isSaving = false
+        )
+    }
+
+    private fun parseAmountPoisha(text: String): Long? {
+        val normalized = normalizeDigits(text.trim())
+            .replace("৳", "")
+            .replace(" ", "")
+
+        if (normalized.isBlank()) return null
+
+        val validFormat = Regex(
+            "^(?:\\d+|[1-9]\\d{0,2}(?:,\\d{3})+)(?:\\.\\d{1,2})?$"
+        )
+
+        if (!validFormat.matches(normalized)) return null
+
+        return try {
+            val amount = BigDecimal(normalized.replace(",", ""))
+                .movePointRight(2)
+                .setScale(0, RoundingMode.HALF_UP)
+
+            if (amount.signum() <= 0) return null
+            amount.longValueExact()
+        } catch (_: Exception) {
+            null
         }
     }
+
+    private fun normalizeDigits(value: String): String {
+        val bangla = "০১২৩৪৫৬৭৮৯"
+        val english = "0123456789"
+
+        return buildString {
+            value.forEach { character ->
+                val index = bangla.indexOf(character)
+                append(
+                    if (index >= 0) english[index]
+                    else character
+                )
+            }
+        }
+    }
+
+    private fun formatPoisha(poisha: Long): String {
+        if (poisha <= 0L) return ""
+
+        return BigDecimal.valueOf(poisha)
+            .movePointLeft(2)
+            .stripTrailingZeros()
+            .toPlainString()
+    }
+}
+
+private fun todayStartMillis(): Long {
+    return Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 }
