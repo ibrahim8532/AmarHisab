@@ -9,6 +9,8 @@ import com.amarhisab.app.data.database.DueRecordDao
 import com.amarhisab.app.data.database.ExpenseCategoryDao
 import com.amarhisab.app.data.database.IncomeCategoryDao
 import com.amarhisab.app.data.database.PaymentDao
+import com.amarhisab.app.data.database.ProductDao
+import com.amarhisab.app.data.database.SaleItemDao
 import com.amarhisab.app.data.database.TransactionDao
 import com.amarhisab.app.data.repositories.AppSettingsRepository
 import com.amarhisab.app.data.repositories.BusinessRepository
@@ -16,6 +18,8 @@ import com.amarhisab.app.data.repositories.CategoryRepository
 import com.amarhisab.app.data.repositories.CustomerRepository
 import com.amarhisab.app.data.repositories.DueRepository
 import com.amarhisab.app.data.repositories.PaymentRepository
+import com.amarhisab.app.data.repositories.ProductRepository
+import com.amarhisab.app.data.repositories.SaleRepository
 import com.amarhisab.app.data.repositories.TransactionRepository
 
 /**
@@ -61,6 +65,12 @@ class AppContainer(context: Context) {
     val appSettingsDao: AppSettingsDao
         get() = database.appSettingsDao()
 
+    val productDao: ProductDao
+        get() = database.productDao()
+
+    val saleItemDao: SaleItemDao
+        get() = database.saleItemDao()
+
     // ---------- Repositories (used by ViewModels) ----------
 
     val businessRepository: BusinessRepository by lazy {
@@ -89,5 +99,14 @@ class AppContainer(context: Context) {
 
     val paymentRepository: PaymentRepository by lazy {
         PaymentRepository(database)
+    }
+
+    val productRepository: ProductRepository by lazy {
+        ProductRepository(database)
+    }
+
+    /** Saves a sale as an income plus its product line, using the shared transactionRepository. */
+    val saleRepository: SaleRepository by lazy {
+        SaleRepository(database, transactionRepository)
     }
 }
