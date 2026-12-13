@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Units -->
+    <string name="unit_piece">pcs</string>
+    <string name="product_unit_label">Unit</string>
+    <!-- Shown next to the price field, for example "৳ / pcs" -->
+    <string name="unit_price_suffix">৳ / %1$s</string>
+
+    <!-- Quantity errors -->
+    <string name="error_quantity_whole">Quantity must be a whole number (for example 5)</string>
+</resources>
