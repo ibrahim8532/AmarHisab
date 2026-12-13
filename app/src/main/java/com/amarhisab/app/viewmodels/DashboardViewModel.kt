@@ -9,6 +9,7 @@ import com.amarhisab.app.data.models.DueDirection
 import com.amarhisab.app.data.repositories.AppSettingsRepository
 import com.amarhisab.app.data.repositories.BusinessRepository
 import com.amarhisab.app.data.repositories.CategoryRepository
+import com.amarhisab.app.data.repositories.DefaultProduct
 import com.amarhisab.app.data.repositories.DueRepository
 import com.amarhisab.app.data.repositories.ProductRepository
 import com.amarhisab.app.data.repositories.RepoError
@@ -31,11 +32,12 @@ import kotlinx.coroutines.launch
  * Names of the default categories and products for a new business, already
  * translated. The screen builds this from string resources (the ViewModel has no
  * Context), then passes it to [DashboardViewModel.createBusiness].
+ * Each default product carries its unit (every product is PIECE for now).
  */
 data class DefaultNames(
     val incomeCategories: List<String>,
     val expenseCategories: List<String>,
-    val products: List<String>
+    val products: List<DefaultProduct>
 )
 
 /**
@@ -134,8 +136,8 @@ class DashboardViewModel(
 
     /**
      * Creates the first business (it becomes the active one automatically), then adds
-     * the default income and expense categories and the default products.
-     * A second tap while this is running is ignored.
+     * the default income and expense categories and the default products (each with
+     * its unit). A second tap while this is running is ignored.
      */
     fun createBusiness(name: String, defaults: DefaultNames) {
         if (creation.value.isCreating) return
@@ -153,7 +155,7 @@ class DashboardViewModel(
                         defaults.incomeCategories,
                         defaults.expenseCategories
                     )
-                    val products = productRepository.seedDefaultProducts(
+                    val products = productRepository.seedDefaultProductsWithUnit(
                         businessId,
                         defaults.products
                     )
