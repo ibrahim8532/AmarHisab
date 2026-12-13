@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- একক -->
+    <string name="unit_piece">পিস</string>
+    <string name="product_unit_label">একক</string>
+    <!-- দামের ঘরের পাশে, যেমন "৳ / পিস" -->
+    <string name="unit_price_suffix">৳ / %1$s</string>
+
+    <!-- পরিমাণের ত্রুটি -->
+    <string name="error_quantity_whole">পরিমাণ পূর্ণসংখ্যা হতে হবে (যেমন ৫)</string>
+</resources>
