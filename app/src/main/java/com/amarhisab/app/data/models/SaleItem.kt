@@ -46,6 +46,11 @@ data class SaleItem(
     val productId: Long,
     /** The product's name at the time of the sale, so renaming it later changes nothing. */
     val productName: String,
+    /**
+     * The product's unit at the time of the sale, so changing the product's unit
+     * later does not change old sales. Always set explicitly (no default).
+     */
+    val unit: ProductUnit,
     /** Quantity in thousandths: 2.5 kg is stored as 2500, 5 pieces as 5000. */
     val quantityMilli: Long,
     /** Price of one unit, in poisha. */
