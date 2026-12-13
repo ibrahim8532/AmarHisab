@@ -29,6 +29,8 @@ data class Product(
      * price automatically; the user can still change it for each sale.
      */
     val defaultUnitPricePoisha: Long? = null,
+    /** The unit this product is sold in. Right now every product is sold by the piece. */
+    val unit: ProductUnit = ProductUnit.PIECE,
     /** Soft delete: the row stays so old sales keep a valid product reference. */
     val isDeleted: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
