@@ -412,8 +412,8 @@ class SaleFormViewModel(
         }
     }
 
-    private fun formatPoisha(poisha: Long): String {
-        if (poisha <= 0L) return ""
+    private fun formatPoisha(poisha: Long?): String {
+        if (poisha == null || poisha <= 0L) return ""
 
         return BigDecimal.valueOf(poisha)
             .movePointLeft(2)
