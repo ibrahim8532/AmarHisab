@@ -1,3 +1,4 @@
+
 package com.amarhisab.app.utils
 
 import java.math.BigDecimal
@@ -13,34 +14,50 @@ object Money {
     const val CURRENCY_SYMBOL = "৳"
 
     private const val SCALE = 2
+    private const val MAX_INTEGER_DIGITS = 12
     private const val BENGALI_DIGITS = "০১২৩৪৫৬৭৮৯"
-    private val AMOUNT_REGEX = Regex("^\\d{1,12}(\\.\\d{1,2})?$")
+
+    private val AMOUNT_REGEX =
+        Regex("^(?:\\d+|[1-9]\\d{0,2}(?:,\\d{3})+)(?:\\.\\d{1,2})?$")
 
     /** BigDecimal taka -> Long poisha (rounded half-up to 2 decimals). */
     fun toPoisha(amount: BigDecimal): Long =
-        amount.setScale(SCALE, RoundingMode.HALF_UP).movePointRight(SCALE).longValueExact()
+        amount.setScale(SCALE, RoundingMode.HALF_UP)
+            .movePointRight(SCALE)
+            .longValueExact()
 
     /** Long poisha -> BigDecimal taka with exactly 2 decimals. */
-    fun toBigDecimal(poisha: Long): BigDecimal = BigDecimal.valueOf(poisha, SCALE)
+    fun toBigDecimal(poisha: Long): BigDecimal =
+        BigDecimal.valueOf(poisha, SCALE)
 
     /**
      * Parses user input such as "1,250.50" or "১২৫০.৫০" into poisha.
-     * Returns null if the text is empty, negative, has more than 2 decimals,
-     * or is not a plain number.
+     * Returns null if the text is empty, negative, has invalid comma grouping,
+     * more than 12 integer digits, more than 2 decimals, or overflows Long.
      */
     fun parse(input: String): Long? {
-        val cleaned = normalizeDigits(input).replace(",", "").replace(" ", "").trim()
-        if (!AMOUNT_REGEX.matches(cleaned)) return null
+        val normalized = normalizeDigits(input).replace(" ", "").trim()
+
+        // Validate comma grouping before removing commas.
+        if (!AMOUNT_REGEX.matches(normalized)) return null
+
+        val integerDigits =
+            normalized.substringBefore('.').count { it.isDigit() }
+
+        if (integerDigits > MAX_INTEGER_DIGITS) return null
+
         return try {
-            toPoisha(BigDecimal(cleaned))
+            toPoisha(BigDecimal(normalized.replace(",", "")))
         } catch (e: ArithmeticException) {
             null
         }
     }
 
-    fun add(a: Long, b: Long): Long = toPoisha(toBigDecimal(a).add(toBigDecimal(b)))
+    fun add(a: Long, b: Long): Long =
+        toPoisha(toBigDecimal(a).add(toBigDecimal(b)))
 
-    fun subtract(a: Long, b: Long): Long = toPoisha(toBigDecimal(a).subtract(toBigDecimal(b)))
+    fun subtract(a: Long, b: Long): Long =
+        toPoisha(toBigDecimal(a).subtract(toBigDecimal(b)))
 
     fun sum(values: Iterable<Long>): Long {
         var total = BigDecimal.ZERO
@@ -60,7 +77,10 @@ object Money {
     }
 
     /** Formats poisha with the taka symbol, e.g. "৳ 1,250.50" or "-৳ 300.00". */
-    fun formatWithSymbol(poisha: Long, locale: Locale = Locale.getDefault()): String {
+    fun formatWithSymbol(
+        poisha: Long,
+        locale: Locale = Locale.getDefault()
+    ): String {
         val sign = if (poisha < 0) "-" else ""
         val absolute = toBigDecimal(poisha).abs()
         val formatter = NumberFormat.getNumberInstance(locale).apply {
