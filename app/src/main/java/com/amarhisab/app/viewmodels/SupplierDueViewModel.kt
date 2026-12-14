@@ -1,0 +1,167 @@
+
+package com.amarhisab.app.viewmodels
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.amarhisab.app.data.database.DueListItem
+import com.amarhisab.app.data.models.DueDirection
+import com.amarhisab.app.data.models.DueKind
+import com.amarhisab.app.data.models.PaymentMethod
+import com.amarhisab.app.data.repositories.AppSettingsRepository
+import com.amarhisab.app.data.repositories.DueInput
+import com.amarhisab.app.data.repositories.DueRepository
+import com.amarhisab.app.data.repositories.PaymentInput
+import com.amarhisab.app.data.repositories.PaymentRepository
+import com.amarhisab.app.data.repositories.RepoResult
+import com.amarhisab.app.data.repositories.Validators
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class SupplierDueUiState(
+    val isLoading: Boolean = true,
+    val businessId: Long? = null,
+    val dues: List<DueListItem> = emptyList(),
+    val totalDuePoisha: Long = 0,
+    val totalPaidPoisha: Long = 0,
+    val isSaving: Boolean = false,
+    val message: String? = null
+) {
+    val outstandingPoisha: Long
+        get() = (totalDuePoisha - totalPaidPoisha).coerceAtLeast(0L)
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SupplierDueViewModel(
+    appSettingsRepository: AppSettingsRepository,
+    private val dueRepository: DueRepository,
+    private val paymentRepository: PaymentRepository
+) : ViewModel() {
+
+    private val operationState = MutableStateFlow(
+        Pair(false, null as String?)
+    )
+
+    val uiState: StateFlow<SupplierDueUiState> =
+        appSettingsRepository.observeActiveBusiness()
+            .flatMapLatest { business ->
+                if (business == null) {
+                    flowOf(SupplierDueUiState(isLoading = false))
+                } else {
+                    dueRepository.observeDues(
+                        business.id,
+                        DueDirection.PAYABLE,
+                        DueKind.DUE
+                    ).map { dues ->
+                        val totals = dueRepository.observeTotals(
+                            business.id,
+                            DueDirection.PAYABLE
+                        )
+                        SupplierDueUiState(
+                            isLoading = false,
+                            businessId = business.id,
+                            dues = dues.filter { it.due.kind == DueKind.DUE },
+                            totalDuePoisha = dues.sumOf {
+                                it.due.principalPoisha
+                            },
+                            totalPaidPoisha = dues.sumOf {
+                                it.due.paidPoisha
+                            },
+                            isSaving = operationState.value.first,
+                            message = operationState.value.second
+                        )
+                    }
+                }
+            }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                SupplierDueUiState()
+            )
+
+    fun addSupplierDue(
+        supplierName: String,
+        amountText: String,
+        note: String
+    ) {
+        val businessId = uiState.value.businessId ?: return
+        if (operationState.value.first) return
+
+        viewModelScope.launch {
+            operationState.value = true to null
+
+            val amount = Validators.amountText(amountText).getOrNull()
+            if (amount == null) {
+                operationState.value = false to "টাকার পরিমাণ সঠিকভাবে লিখুন।"
+                return@launch
+            }
+
+            when (
+                dueRepository.addDue(
+                    businessId,
+                    DueInput(
+                        direction = DueDirection.PAYABLE,
+                        kind = DueKind.DUE,
+                        principalPoisha = amount,
+                        issueDate = System.currentTimeMillis(),
+                        partyName = supplierName,
+                        note = note
+                    )
+                )
+            ) {
+                is RepoResult.Success ->
+                    operationState.value = false to "সাপ্লাইয়ারের বাকি সংরক্ষণ হয়েছে।"
+
+                is RepoResult.Failure ->
+                    operationState.value = false to "সংরক্ষণ করা যায়নি। নাম ও টাকার পরিমাণ যাচাই করুন।"
+            }
+        }
+    }
+
+    fun paySupplierDue(
+        dueId: Long,
+        amountText: String
+    ) {
+        val businessId = uiState.value.businessId ?: return
+        if (operationState.value.first) return
+
+        viewModelScope.launch {
+            operationState.value = true to null
+
+            val amount = Validators.amountText(amountText).getOrNull()
+            if (amount == null) {
+                operationState.value = false to "পরিশোধের টাকার পরিমাণ সঠিক নয়।"
+                return@launch
+            }
+
+            when (
+                paymentRepository.addPayment(
+                    businessId,
+                    PaymentInput(
+                        dueId = dueId,
+                        amountPoisha = amount,
+                        paymentDate = System.currentTimeMillis(),
+                        requestId = PaymentRepository.newRequestId(),
+                        paymentMethod = PaymentMethod.CASH
+                    )
+                )
+            ) {
+                is RepoResult.Success ->
+                    operationState.value = false to "টাকা পরিশোধের হিসাব সংরক্ষণ হয়েছে।"
+
+                is RepoResult.Failure ->
+                    operationState.value = false to "পরিশোধ করা যায়নি। বাকি টাকার চেয়ে বেশি দেবেন না।"
+            }
+        }
+    }
+
+    fun clearMessage() {
+        operationState.value = false to null
+    }
+}
