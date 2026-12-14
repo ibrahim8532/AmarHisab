@@ -138,10 +138,12 @@ reportViewModel =
 @Composable
 private fun AmarHisabRoot(
     dashboardViewModel: DashboardViewModel,
-    saleFormViewModel: SaleFormViewModel,
+    saleFormViewModel: 
+SaleFormViewModel,
     saleHistoryViewModel: SaleHistoryViewModel,
     customerDueViewModel: CustomerDueViewModel,
     supplierDueViewModel: SupplierDueViewModel
+reportViewModel: ReportViewModel
 ) {
     var page by rememberSaveable {
         mutableStateOf("dashboard")
