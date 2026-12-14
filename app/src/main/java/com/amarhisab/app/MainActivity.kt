@@ -171,6 +171,11 @@ reportViewModel: ReportViewModel
                 onBack = { page = "dashboard" }
             )
 
+"reports" -> ReportScreen(
+    viewModel = reportViewModel,
+    onBack = { page = "dashboard" }
+)
+
             else -> DashboardScreen(
                 viewModel = dashboardViewModel,
                 onAddSale = { page = "sale" },
