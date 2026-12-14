@@ -59,6 +59,11 @@ private lateinit var saleHistoryViewModel: SaleHistoryViewModel
                             container.customerRepository,
                             container.saleRepository
                         ) as T
+modelClass.isAssignableFrom(SaleHistoryViewModel::class.java) ->
+    SaleHistoryViewModel(
+        container.appSettingsRepository,
+        container.saleRepository
+    ) as T
 
                     else -> throw IllegalArgumentException("Unknown ViewModel")
                 }
