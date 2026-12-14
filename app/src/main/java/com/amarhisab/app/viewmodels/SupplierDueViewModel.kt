@@ -18,9 +18,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -28,8 +28,8 @@ data class SupplierDueUiState(
     val isLoading: Boolean = true,
     val businessId: Long? = null,
     val dues: List<DueListItem> = emptyList(),
-    val totalDuePoisha: Long = 0,
-    val totalPaidPoisha: Long = 0,
+    val totalDuePoisha: Long = 0L,
+    val totalPaidPoisha: Long = 0L,
     val isSaving: Boolean = false,
     val message: String? = null
 ) {
@@ -44,37 +44,44 @@ class SupplierDueViewModel(
     private val paymentRepository: PaymentRepository
 ) : ViewModel() {
 
-    private val operationState = MutableStateFlow(
-        Pair(false, null as String?)
-    )
+    private val operationState =
+        MutableStateFlow(false to null as String?)
 
     val uiState: StateFlow<SupplierDueUiState> =
         appSettingsRepository.observeActiveBusiness()
             .flatMapLatest { business ->
                 if (business == null) {
-                    flowOf(SupplierDueUiState(isLoading = false))
-                } else {
-                    dueRepository.observeDues(
-                        business.id,
-                        DueDirection.PAYABLE,
-                        DueKind.DUE
-                    ).map { dues ->
-                        val totals = dueRepository.observeTotals(
-                            business.id,
-                            DueDirection.PAYABLE
+                    combine(
+                        flowOf(emptyList<DueListItem>()),
+                        operationState
+                    ) { _, operation ->
+                        SupplierDueUiState(
+                            isLoading = false,
+                            isSaving = operation.first,
+                            message = operation.second
                         )
+                    }
+                } else {
+                    combine(
+                        dueRepository.observeDues(
+                            business.id,
+                            DueDirection.PAYABLE,
+                            DueKind.DUE
+                        ),
+                        operationState
+                    ) { dues, operation ->
                         SupplierDueUiState(
                             isLoading = false,
                             businessId = business.id,
-                            dues = dues.filter { it.due.kind == DueKind.DUE },
+                            dues = dues,
                             totalDuePoisha = dues.sumOf {
                                 it.due.principalPoisha
                             },
                             totalPaidPoisha = dues.sumOf {
                                 it.due.paidPoisha
                             },
-                            isSaving = operationState.value.first,
-                            message = operationState.value.second
+                            isSaving = operation.first,
+                            message = operation.second
                         )
                     }
                 }
@@ -97,8 +104,10 @@ class SupplierDueViewModel(
             operationState.value = true to null
 
             val amount = Validators.amountText(amountText).getOrNull()
+
             if (amount == null) {
-                operationState.value = false to "টাকার পরিমাণ সঠিকভাবে লিখুন।"
+                operationState.value =
+                    false to "টাকার পরিমাণ সঠিকভাবে লিখুন।"
                 return@launch
             }
 
@@ -116,10 +125,12 @@ class SupplierDueViewModel(
                 )
             ) {
                 is RepoResult.Success ->
-                    operationState.value = false to "সাপ্লাইয়ারের বাকি সংরক্ষণ হয়েছে।"
+                    operationState.value =
+                        false to "সাপ্লাইয়ারের বাকি সংরক্ষণ হয়েছে।"
 
                 is RepoResult.Failure ->
-                    operationState.value = false to "সংরক্ষণ করা যায়নি। নাম ও টাকার পরিমাণ যাচাই করুন।"
+                    operationState.value =
+                        false to "সংরক্ষণ করা যায়নি। নাম ও টাকার পরিমাণ যাচাই করুন।"
             }
         }
     }
@@ -135,8 +146,10 @@ class SupplierDueViewModel(
             operationState.value = true to null
 
             val amount = Validators.amountText(amountText).getOrNull()
+
             if (amount == null) {
-                operationState.value = false to "পরিশোধের টাকার পরিমাণ সঠিক নয়।"
+                operationState.value =
+                    false to "পরিশোধের টাকার পরিমাণ সঠিক নয়।"
                 return@launch
             }
 
@@ -153,10 +166,12 @@ class SupplierDueViewModel(
                 )
             ) {
                 is RepoResult.Success ->
-                    operationState.value = false to "টাকা পরিশোধের হিসাব সংরক্ষণ হয়েছে।"
+                    operationState.value =
+                        false to "টাকা পরিশোধের হিসাব সংরক্ষণ হয়েছে।"
 
                 is RepoResult.Failure ->
-                    operationState.value = false to "পরিশোধ করা যায়নি। বাকি টাকার চেয়ে বেশি দেবেন না।"
+                    operationState.value =
+                        false to "পরিশোধ করা যায়নি। বাকি টাকার চেয়ে বেশি দেবেন না।"
             }
         }
     }
