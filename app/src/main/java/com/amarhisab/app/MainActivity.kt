@@ -32,6 +32,8 @@ import com.amarhisab.app.viewmodels.CustomerDueViewModel
 
 class MainActivity : AppCompatActivity() {
 
+private lateinit var customerDueViewModel: CustomerDueViewModel
+
     private lateinit var dashboardViewModel: DashboardViewModel
     private lateinit var saleFormViewModel: SaleFormViewModel
     private lateinit var saleHistoryViewModel: SaleHistoryViewModel
