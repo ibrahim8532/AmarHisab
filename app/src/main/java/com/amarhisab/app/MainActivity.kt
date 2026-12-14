@@ -93,6 +93,11 @@ private lateinit var reportViewModel: ReportViewModel
                             container.paymentRepository
                         ) as T
 
+modelClass.isAssignableFrom(ReportViewModel::class.java) ->
+    ReportViewModel(
+        container.appSettingsRepository,
+        container.transactionRepository
+    ) as T
                     else -> throw IllegalArgumentException("Unknown ViewModel")
                 }
             }
@@ -112,6 +117,9 @@ private lateinit var reportViewModel: ReportViewModel
 
         supplierDueViewModel =
             ViewModelProvider(this, factory)[SupplierDueViewModel::class.java]
+
+reportViewModel =
+    ViewModelProvider(this, factory)[ReportViewModel::class.java]
 
         setContent {
             MaterialTheme {
