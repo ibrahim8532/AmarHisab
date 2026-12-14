@@ -17,20 +17,22 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.amarhisab.app.data.models.PaymentMethod
 import com.amarhisab.app.data.repositories.DefaultProduct
-import com.amarhisab.app.di.AppContainer
+import com.amarhisab.app.data.database.SaleHistoryRow
 import com.amarhisab.app.viewmodels.DashboardViewModel
 import com.amarhisab.app.viewmodels.DefaultNames
 import com.amarhisab.app.viewmodels.SaleFormViewModel
+import com.amarhisab.app.viewmodels.SaleHistoryViewModel
 import java.math.BigDecimal
 import java.math.RoundingMode
-import com.amarhisab.app.viewmodels.SaleHistoryViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var dashboardViewModel: DashboardViewModel
     private lateinit var saleFormViewModel: SaleFormViewModel
-
-private lateinit var saleHistoryViewModel: SaleHistoryViewModel
+    private lateinit var saleHistoryViewModel: SaleHistoryViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,11 +61,12 @@ private lateinit var saleHistoryViewModel: SaleHistoryViewModel
                             container.customerRepository,
                             container.saleRepository
                         ) as T
-modelClass.isAssignableFrom(SaleHistoryViewModel::class.java) ->
-    SaleHistoryViewModel(
-        container.appSettingsRepository,
-        container.saleRepository
-    ) as T
+
+                    modelClass.isAssignableFrom(SaleHistoryViewModel::class.java) ->
+                        SaleHistoryViewModel(
+                            container.appSettingsRepository,
+                            container.saleRepository
+                        ) as T
 
                     else -> throw IllegalArgumentException("Unknown ViewModel")
                 }
@@ -76,11 +79,15 @@ modelClass.isAssignableFrom(SaleHistoryViewModel::class.java) ->
         saleFormViewModel =
             ViewModelProvider(this, factory)[SaleFormViewModel::class.java]
 
+        saleHistoryViewModel =
+            ViewModelProvider(this, factory)[SaleHistoryViewModel::class.java]
+
         setContent {
             MaterialTheme {
                 AmarHisabRoot(
                     dashboardViewModel,
-                    saleFormViewModel
+                    saleFormViewModel,
+                    saleHistoryViewModel
                 )
             }
         }
@@ -90,20 +97,29 @@ modelClass.isAssignableFrom(SaleHistoryViewModel::class.java) ->
 @Composable
 private fun AmarHisabRoot(
     dashboardViewModel: DashboardViewModel,
-    saleFormViewModel: SaleFormViewModel
+    saleFormViewModel: SaleFormViewModel,
+    saleHistoryViewModel: SaleHistoryViewModel
 ) {
-    var page by rememberSaveable { mutableStateOf("dashboard") }
+    var page by rememberSaveable {
+        mutableStateOf("dashboard")
+    }
 
     Surface(modifier = Modifier.fillMaxSize()) {
-        if (page == "sale") {
-            SaleEntryScreen(
+        when (page) {
+            "sale" -> SaleEntryScreen(
                 viewModel = saleFormViewModel,
                 onBack = { page = "dashboard" }
             )
-        } else {
-            DashboardScreen(
+
+            "history" -> SaleHistoryScreen(
+                viewModel = saleHistoryViewModel,
+                onBack = { page = "dashboard" }
+            )
+
+            else -> DashboardScreen(
                 viewModel = dashboardViewModel,
-                onAddSale = { page = "sale" }
+                onAddSale = { page = "sale" },
+                onShowHistory = { page = "history" }
             )
         }
     }
@@ -112,9 +128,11 @@ private fun AmarHisabRoot(
 @Composable
 private fun DashboardScreen(
     viewModel: DashboardViewModel,
-    onAddSale: () -> Unit
+    onAddSale: () -> Unit,
+    onShowHistory: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+
     var businessName by rememberSaveable {
         mutableStateOf("মোলা সিঙ্গারা")
     }
@@ -214,20 +232,9 @@ private fun DashboardScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            SummaryCard(
-                "মোট আয়",
-                formatTaka(state.totalIncomePoisha)
-            )
-
-            SummaryCard(
-                "মোট খরচ",
-                formatTaka(state.totalExpensePoisha)
-            )
-
-            SummaryCard(
-                "বর্তমান ব্যালেন্স",
-                formatTaka(state.balancePoisha)
-            )
+            SummaryCard("মোট আয়", formatTaka(state.totalIncomePoisha))
+            SummaryCard("মোট খরচ", formatTaka(state.totalExpensePoisha))
+            SummaryCard("বর্তমান ব্যালেন্স", formatTaka(state.balancePoisha))
 
             SummaryCard(
                 "মোট বাকি ও ধার",
@@ -250,6 +257,15 @@ private fun DashboardScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("বিক্রি যোগ করুন")
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedButton(
+                onClick = onShowHistory,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("আজকের বিক্রির তালিকা দেখুন")
             }
 
             Spacer(Modifier.height(12.dp))
@@ -450,6 +466,95 @@ private fun SaleEntryScreen(
     }
 }
 
+@Composable
+private fun SaleHistoryScreen(
+    viewModel: SaleHistoryViewModel,
+    onBack: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp)
+    ) {
+        OutlinedButton(onClick = onBack) {
+            Text("← ফিরে যান")
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            "আজকের বিক্রির তালিকা",
+            style = MaterialTheme.typography.headlineMedium
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        when {
+            state.isLoading -> {
+                CircularProgressIndicator()
+                Text("বিক্রির হিসাব লোড হচ্ছে...")
+            }
+
+            state.businessId == null -> {
+                Text("আগে একটি ব্যবসা তৈরি করুন।")
+            }
+
+            !state.hasSales -> {
+                Text("আজ এখনো কোনো বিক্রির হিসাব নেই।")
+            }
+
+            else -> {
+                Text("মোট বিক্রির এন্ট্রি: ${state.sales.size}")
+
+                Spacer(Modifier.height(10.dp))
+
+                state.sales.forEach { sale ->
+                    SaleHistoryCard(sale)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SaleHistoryCard(
+    sale: SaleHistoryRow
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Text(
+                sale.productName,
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Spacer(Modifier.height(6.dp))
+
+            Text("পরিমাণ: ${formatQuantity(sale.quantityMilli)} পিস")
+            Text("প্রতি পিস: ${formatTaka(sale.unitPricePoisha)}")
+            Text("বিক্রির মোট: ${formatTaka(sale.amountPoisha)}")
+            Text("পেমেন্ট: ${sale.paymentMethod}")
+
+            if (sale.note.isNotBlank()) {
+                Text("নোট: ${sale.note}")
+            }
+
+            Text(
+                "সময়: ${formatDate(sale.transactionDate)}",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
 private fun paymentLabel(method: PaymentMethod): String =
     when (method) {
         PaymentMethod.CASH -> "নগদ"
@@ -463,7 +568,22 @@ private fun paymentLabel(method: PaymentMethod): String =
 
 private fun formatTaka(poisha: Long): String {
     val taka = BigDecimal.valueOf(poisha).movePointLeft(2)
+
     return "৳ " + taka
         .setScale(2, RoundingMode.HALF_UP)
         .toPlainString()
+}
+
+private fun formatQuantity(quantityMilli: Long): String {
+    return BigDecimal.valueOf(quantityMilli)
+        .movePointLeft(3)
+        .stripTrailingZeros()
+        .toPlainString()
+}
+
+private fun formatDate(millis: Long): String {
+    return SimpleDateFormat(
+        "dd-MM-yyyy, hh:mm a",
+        Locale("bn", "BD")
+    ).format(Date(millis))
 }
