@@ -75,10 +75,12 @@ class MainActivity : AppCompatActivity() {
                         ) as T
 
                     modelClass.isAssignableFrom(CustomerDueViewModel::class.java) ->
-                        CustomerDueViewModel(
-                            container.appSettingsRepository,
-                            container.customerRepository
-                        ) as T
+    CustomerDueViewModel(
+        container.appSettingsRepository,
+        container.customerRepository,
+        container.dueRepository,
+        container.paymentRepository
+    ) as T
 
                     modelClass.isAssignableFrom(SupplierDueViewModel::class.java) ->
                         SupplierDueViewModel(
