@@ -23,11 +23,14 @@ import com.amarhisab.app.viewmodels.DefaultNames
 import com.amarhisab.app.viewmodels.SaleFormViewModel
 import java.math.BigDecimal
 import java.math.RoundingMode
+import com.amarhisab.app.viewmodels.SaleHistoryViewModel
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var dashboardViewModel: DashboardViewModel
     private lateinit var saleFormViewModel: SaleFormViewModel
+
+private lateinit var saleHistoryViewModel: SaleHistoryViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
