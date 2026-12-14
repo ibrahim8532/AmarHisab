@@ -8,108 +8,262 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.amarhisab.app.data.models.PaymentMethod
+import com.amarhisab.app.data.repositories.DefaultProduct
+import com.amarhisab.app.di.AppContainer
+import com.amarhisab.app.viewmodels.DashboardViewModel
+import com.amarhisab.app.viewmodels.DefaultNames
+import com.amarhisab.app.viewmodels.SaleFormViewModel
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 class MainActivity : AppCompatActivity() {
+
+    private lateinit var dashboardViewModel: DashboardViewModel
+    private lateinit var saleFormViewModel: SaleFormViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val container = (application as AmarHisabApp).container
+
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return when {
+                    modelClass.isAssignableFrom(DashboardViewModel::class.java) ->
+                        DashboardViewModel(
+                            container.appSettingsRepository,
+                            container.businessRepository,
+                            container.categoryRepository,
+                            container.productRepository,
+                            container.transactionRepository,
+                            container.dueRepository
+                        ) as T
+
+                    modelClass.isAssignableFrom(SaleFormViewModel::class.java) ->
+                        SaleFormViewModel(
+                            container.appSettingsRepository,
+                            container.productRepository,
+                            container.categoryRepository,
+                            container.customerRepository,
+                            container.saleRepository
+                        ) as T
+
+                    else -> throw IllegalArgumentException("Unknown ViewModel")
+                }
+            }
+        }
+
+        dashboardViewModel =
+            ViewModelProvider(this, factory)[DashboardViewModel::class.java]
+
+        saleFormViewModel =
+            ViewModelProvider(this, factory)[SaleFormViewModel::class.java]
+
         setContent {
             MaterialTheme {
-                DashboardScreen()
+                AmarHisabRoot(
+                    dashboardViewModel,
+                    saleFormViewModel
+                )
             }
         }
     }
 }
 
 @Composable
-fun DashboardScreen() {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+private fun AmarHisabRoot(
+    dashboardViewModel: DashboardViewModel,
+    saleFormViewModel: SaleFormViewModel
+) {
+    var page by rememberSaveable { mutableStateOf("dashboard") }
+
+    Surface(modifier = Modifier.fillMaxSize()) {
+        if (page == "sale") {
+            SaleEntryScreen(
+                viewModel = saleFormViewModel,
+                onBack = { page = "dashboard" }
+            )
+        } else {
+            DashboardScreen(
+                viewModel = dashboardViewModel,
+                onAddSale = { page = "sale" }
+            )
+        }
+    }
+}
+
+@Composable
+private fun DashboardScreen(
+    viewModel: DashboardViewModel,
+    onAddSale: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsState()
+    var businessName by rememberSaveable {
+        mutableStateOf("মোলা সিঙ্গারা")
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-        ) {
-            Text(
-                text = "আমার হিসাব",
-                fontSize = 28.sp,
-                style = MaterialTheme.typography.headlineMedium
-            )
+        Text(
+            "আমার হিসাব",
+            style = MaterialTheme.typography.headlineLarge
+        )
 
-            Text(
-                text = "আপনার ব্যবসার হিসাব এক জায়গায়",
-                fontSize = 14.sp
-            )
+        Text("আপনার ব্যবসার হিসাব এক জায়গায়")
 
-            Spacer(modifier = Modifier.height(20.dp))
+        Spacer(Modifier.height(22.dp))
 
+        if (state.isLoading) {
+            Text("হিসাব লোড হচ্ছে...")
+        } else if (!state.hasBusiness) {
+
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp)) {
+                    Text(
+                        "আপনার ব্যবসা তৈরি করুন",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    OutlinedTextField(
+                        value = businessName,
+                        onValueChange = {
+                            businessName = it
+                            viewModel.clearSetupError()
+                        },
+                        label = { Text("ব্যবসার নাম") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    if (state.setupErrorRes != null) {
+                        Text(
+                            "ব্যবসার নাম সঠিক নয়। আবার চেষ্টা করুন।",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Button(
+                        onClick = {
+                            viewModel.createBusiness(
+                                businessName,
+                                DefaultNames(
+                                    incomeCategories = listOf("বিক্রি"),
+                                    expenseCategories = listOf(
+                                        "কাঁচামাল",
+                                        "যাতায়াত",
+                                        "অন্যান্য"
+                                    ),
+                                    products = listOf(
+                                        DefaultProduct("পুরি"),
+                                        DefaultProduct("মোলা সিঙ্গারা"),
+                                        DefaultProduct("পেঁয়াজ")
+                                    )
+                                )
+                            )
+                        },
+                        enabled = !state.isCreatingBusiness &&
+                            businessName.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (state.isCreatingBusiness)
+                                "তৈরি হচ্ছে..."
+                            else
+                                "ব্যবসা তৈরি করুন"
+                        )
+                    }
+                }
+            }
+        } else {
             Text(
-                text = "হিসাবের সারাংশ",
+                state.businessName.orEmpty(),
                 style = MaterialTheme.typography.titleLarge
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            SummaryCard("মোট আয়", "৳ 0.00")
-            SummaryCard("মোট খরচ", "৳ 0.00")
-            SummaryCard("বর্তমান ব্যালেন্স", "৳ 0.00")
-            SummaryCard("মোট বাকি ও ধার", "৳ 0.00")
-
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
 
             Text(
-                text = "দ্রুত হিসাব",
-                style = MaterialTheme.typography.titleLarge
+                "হিসাবের সারাংশ",
+                style = MaterialTheme.typography.headlineSmall
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "আয় ও খরচ",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text("আয় যোগ করুন")
-                    Text("খরচ যোগ করুন")
-                }
-            }
+            SummaryCard(
+                "মোট আয়",
+                formatTaka(state.totalIncomePoisha)
+            )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            SummaryCard(
+                "মোট খরচ",
+                formatTaka(state.totalExpensePoisha)
+            )
 
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "অন্যান্য হিসাব",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text("কাস্টমারের হিসাব")
-                    Text("বাকি ও ধার")
-                    Text("দৈনিক রিপোর্ট")
-                    Text("মাসিক রিপোর্ট")
-                }
-            }
+            SummaryCard(
+                "বর্তমান ব্যালেন্স",
+                formatTaka(state.balancePoisha)
+            )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            SummaryCard(
+                "মোট বাকি ও ধার",
+                formatTaka(
+                    state.receivablesPoisha + state.payablesPoisha
+                )
+            )
+
+            Spacer(Modifier.height(22.dp))
 
             Text(
-                text = "Amar Hisab • বাংলাদেশি টাকা (৳)",
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                fontSize = 12.sp
+                "দ্রুত হিসাব",
+                style = MaterialTheme.typography.headlineSmall
             )
+
+            Spacer(Modifier.height(10.dp))
+
+            Button(
+                onClick = onAddSale,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("বিক্রি যোগ করুন")
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Text("পরবর্তী ধাপে খরচ, কাস্টমার ও রিপোর্ট যুক্ত করা হবে।")
         }
+
+        Spacer(Modifier.height(24.dp))
+
+        Text(
+            "Amar Hisab • বাংলাদেশি টাকা (৳)",
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 
 @Composable
-fun SummaryCard(title: String, amount: String) {
+private fun SummaryCard(
+    title: String,
+    amount: String
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -126,4 +280,182 @@ fun SummaryCard(title: String, amount: String) {
             Text(amount, style = MaterialTheme.typography.titleLarge)
         }
     }
+}
+
+@Composable
+private fun SaleEntryScreen(
+    viewModel: SaleFormViewModel,
+    onBack: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsState()
+
+    var productMenu by remember { mutableStateOf(false) }
+    var paymentMenu by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp)
+    ) {
+        OutlinedButton(onClick = onBack) {
+            Text("← ফিরে যান")
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            "বিক্রি যোগ করুন",
+            style = MaterialTheme.typography.headlineMedium
+        )
+
+        if (state.isLoading) {
+            Text("পণ্য লোড হচ্ছে...")
+        } else if (state.businessId == null) {
+            Text("আগে ব্যবসা তৈরি করুন।")
+        } else {
+            Spacer(Modifier.height(14.dp))
+
+            Text("পণ্য নির্বাচন করুন")
+
+            OutlinedButton(
+                onClick = { productMenu = true },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = state.products.isNotEmpty()
+            ) {
+                Text(state.selectedProduct?.name ?: "পণ্য নির্বাচন করুন")
+            }
+
+            DropdownMenu(
+                expanded = productMenu,
+                onDismissRequest = { productMenu = false }
+            ) {
+                state.products.forEach { product ->
+                    DropdownMenuItem(
+                        text = { Text(product.name) },
+                        onClick = {
+                            viewModel.onProductSelected(product.id)
+                            productMenu = false
+                        }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedTextField(
+                value = state.quantityText,
+                onValueChange = viewModel::onQuantityChanged,
+                label = { Text("পরিমাণ (পিস)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedTextField(
+                value = state.unitPriceText,
+                onValueChange = viewModel::onUnitPriceChanged,
+                label = { Text("প্রতি পিসের দাম (৳)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("মোট বিক্রির টাকা")
+                    Text(
+                        formatTaka(state.totalPoisha),
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Text("পেমেন্ট পদ্ধতি")
+
+            OutlinedButton(
+                onClick = { paymentMenu = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(paymentLabel(state.paymentMethod))
+            }
+
+            DropdownMenu(
+                expanded = paymentMenu,
+                onDismissRequest = { paymentMenu = false }
+            ) {
+                PaymentMethod.values().forEach { method ->
+                    DropdownMenuItem(
+                        text = { Text(paymentLabel(method)) },
+                        onClick = {
+                            viewModel.onPaymentMethodSelected(method)
+                            paymentMenu = false
+                        }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedTextField(
+                value = state.note,
+                onValueChange = viewModel::onNoteChanged,
+                label = { Text("নোট (ঐচ্ছিক)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (state.errorRes != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "তথ্য সঠিক নয়। পরিমাণ ও দাম যাচাই করুন।",
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            if (state.saved) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "বিক্রির হিসাব সংরক্ষণ হয়েছে।",
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            Button(
+                onClick = viewModel::save,
+                enabled = state.canSave,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    if (state.isSaving)
+                        "সংরক্ষণ হচ্ছে..."
+                    else
+                        "বিক্রি সংরক্ষণ করুন"
+                )
+            }
+        }
+    }
+}
+
+private fun paymentLabel(method: PaymentMethod): String =
+    when (method) {
+        PaymentMethod.CASH -> "নগদ"
+        PaymentMethod.BKASH -> "বিকাশ"
+        PaymentMethod.NAGAD -> "নগদ"
+        PaymentMethod.ROCKET -> "রকেট"
+        PaymentMethod.BANK -> "ব্যাংক"
+        PaymentMethod.CARD -> "কার্ড"
+        PaymentMethod.OTHER -> "অন্যান্য"
+    }
+
+private fun formatTaka(poisha: Long): String {
+    val taka = BigDecimal.valueOf(poisha).movePointLeft(2)
+    return "৳ " + taka
+        .setScale(2, RoundingMode.HALF_UP)
+        .toPlainString()
 }
