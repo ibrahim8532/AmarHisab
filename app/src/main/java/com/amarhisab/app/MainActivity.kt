@@ -42,6 +42,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var customerDueViewModel: CustomerDueViewModel
     private lateinit var supplierDueViewModel: SupplierDueViewModel
 
+private lateinit var reportViewModel: ReportViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
