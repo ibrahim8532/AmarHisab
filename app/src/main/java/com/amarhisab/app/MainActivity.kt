@@ -193,7 +193,8 @@ private fun DashboardScreen(
     onAddSale: () -> Unit,
     onShowHistory: () -> Unit,
     onShowCustomerDues: () -> Unit,
-    onShowSupplierDues: () -> Unit
+    onShowSupplierDues: () -> Unit, 
+    onShowReports: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
 
