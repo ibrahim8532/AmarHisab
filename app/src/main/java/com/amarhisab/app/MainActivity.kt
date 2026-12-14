@@ -72,6 +72,12 @@ private lateinit var customerDueViewModel: CustomerDueViewModel
                             container.saleRepository
                         ) as T
 
+modelClass.isAssignableFrom(CustomerDueViewModel::class.java) ->
+    CustomerDueViewModel(
+        container.appSettingsRepository,
+        container.customerRepository
+    ) as T
+
                     else -> throw IllegalArgumentException("Unknown ViewModel")
                 }
             }
