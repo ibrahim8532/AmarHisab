@@ -67,6 +67,21 @@ class SaleRepository(
     fun observeSaleItems(businessId: Long, transactionId: Long): Flow<List<SaleItem>> =
         saleItemDao.observeByTransaction(businessId, transactionId)
 
+    /**
+     * Observe sale history between two timestamps.
+     * Results are newest first.
+     */
+    fun observeSalesInRange(
+        businessId: Long,
+        startMillis: Long,
+        endMillis: Long
+    ): Flow<List<com.amarhisab.app.data.database.SaleHistoryRow>> =
+        saleItemDao.observeSalesInRange(
+            businessId = businessId,
+            startMillis = startMillis,
+            endMillis = endMillis
+        )
+
     // ---------- Add ----------
 
     /**
