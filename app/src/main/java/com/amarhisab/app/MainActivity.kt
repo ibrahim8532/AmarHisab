@@ -19,11 +19,13 @@ import com.amarhisab.app.data.models.PaymentMethod
 import com.amarhisab.app.data.repositories.DefaultProduct
 import com.amarhisab.app.data.database.SaleHistoryRow
 import com.amarhisab.app.screens.CustomerDueScreen
+import com.amarhisab.app.screens.SupplierDueScreen
 import com.amarhisab.app.viewmodels.CustomerDueViewModel
 import com.amarhisab.app.viewmodels.DashboardViewModel
 import com.amarhisab.app.viewmodels.DefaultNames
 import com.amarhisab.app.viewmodels.SaleFormViewModel
 import com.amarhisab.app.viewmodels.SaleHistoryViewModel
+import com.amarhisab.app.viewmodels.SupplierDueViewModel
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
@@ -36,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var saleFormViewModel: SaleFormViewModel
     private lateinit var saleHistoryViewModel: SaleHistoryViewModel
     private lateinit var customerDueViewModel: CustomerDueViewModel
+    private lateinit var supplierDueViewModel: SupplierDueViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,6 +80,13 @@ class MainActivity : AppCompatActivity() {
                             container.customerRepository
                         ) as T
 
+                    modelClass.isAssignableFrom(SupplierDueViewModel::class.java) ->
+                        SupplierDueViewModel(
+                            container.appSettingsRepository,
+                            container.dueRepository,
+                            container.paymentRepository
+                        ) as T
+
                     else -> throw IllegalArgumentException("Unknown ViewModel")
                 }
             }
@@ -94,13 +104,17 @@ class MainActivity : AppCompatActivity() {
         customerDueViewModel =
             ViewModelProvider(this, factory)[CustomerDueViewModel::class.java]
 
+        supplierDueViewModel =
+            ViewModelProvider(this, factory)[SupplierDueViewModel::class.java]
+
         setContent {
             MaterialTheme {
                 AmarHisabRoot(
                     dashboardViewModel,
                     saleFormViewModel,
                     saleHistoryViewModel,
-                    customerDueViewModel
+                    customerDueViewModel,
+                    supplierDueViewModel
                 )
             }
         }
@@ -112,7 +126,8 @@ private fun AmarHisabRoot(
     dashboardViewModel: DashboardViewModel,
     saleFormViewModel: SaleFormViewModel,
     saleHistoryViewModel: SaleHistoryViewModel,
-    customerDueViewModel: CustomerDueViewModel
+    customerDueViewModel: CustomerDueViewModel,
+    supplierDueViewModel: SupplierDueViewModel
 ) {
     var page by rememberSaveable {
         mutableStateOf("dashboard")
@@ -135,11 +150,17 @@ private fun AmarHisabRoot(
                 onBack = { page = "dashboard" }
             )
 
+            "supplierDues" -> SupplierDueScreen(
+                viewModel = supplierDueViewModel,
+                onBack = { page = "dashboard" }
+            )
+
             else -> DashboardScreen(
                 viewModel = dashboardViewModel,
                 onAddSale = { page = "sale" },
                 onShowHistory = { page = "history" },
-                onShowCustomerDues = { page = "customerDues" }
+                onShowCustomerDues = { page = "customerDues" },
+                onShowSupplierDues = { page = "supplierDues" }
             )
         }
     }
@@ -150,7 +171,8 @@ private fun DashboardScreen(
     viewModel: DashboardViewModel,
     onAddSale: () -> Unit,
     onShowHistory: () -> Unit,
-    onShowCustomerDues: () -> Unit
+    onShowCustomerDues: () -> Unit,
+    onShowSupplierDues: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -296,6 +318,15 @@ private fun DashboardScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("কাস্টমারের বাকি হিসাব")
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedButton(
+                onClick = onShowSupplierDues,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("সাপ্লাইয়ারের দেনা ও পরিশোধ")
             }
 
             Spacer(Modifier.height(12.dp))
