@@ -18,6 +18,8 @@ import androidx.lifecycle.ViewModelProvider
 import com.amarhisab.app.data.models.PaymentMethod
 import com.amarhisab.app.data.repositories.DefaultProduct
 import com.amarhisab.app.data.database.SaleHistoryRow
+import com.amarhisab.app.screens.CustomerDueScreen
+import com.amarhisab.app.viewmodels.CustomerDueViewModel
 import com.amarhisab.app.viewmodels.DashboardViewModel
 import com.amarhisab.app.viewmodels.DefaultNames
 import com.amarhisab.app.viewmodels.SaleFormViewModel
@@ -27,16 +29,13 @@ import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.amarhisab.app.screens.CustomerDueScreen
-import com.amarhisab.app.viewmodels.CustomerDueViewModel
 
 class MainActivity : AppCompatActivity() {
-
-private lateinit var customerDueViewModel: CustomerDueViewModel
 
     private lateinit var dashboardViewModel: DashboardViewModel
     private lateinit var saleFormViewModel: SaleFormViewModel
     private lateinit var saleHistoryViewModel: SaleHistoryViewModel
+    private lateinit var customerDueViewModel: CustomerDueViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,11 +71,11 @@ private lateinit var customerDueViewModel: CustomerDueViewModel
                             container.saleRepository
                         ) as T
 
-modelClass.isAssignableFrom(CustomerDueViewModel::class.java) ->
-    CustomerDueViewModel(
-        container.appSettingsRepository,
-        container.customerRepository
-    ) as T
+                    modelClass.isAssignableFrom(CustomerDueViewModel::class.java) ->
+                        CustomerDueViewModel(
+                            container.appSettingsRepository,
+                            container.customerRepository
+                        ) as T
 
                     else -> throw IllegalArgumentException("Unknown ViewModel")
                 }
@@ -92,12 +91,16 @@ modelClass.isAssignableFrom(CustomerDueViewModel::class.java) ->
         saleHistoryViewModel =
             ViewModelProvider(this, factory)[SaleHistoryViewModel::class.java]
 
+        customerDueViewModel =
+            ViewModelProvider(this, factory)[CustomerDueViewModel::class.java]
+
         setContent {
             MaterialTheme {
                 AmarHisabRoot(
                     dashboardViewModel,
                     saleFormViewModel,
-                    saleHistoryViewModel
+                    saleHistoryViewModel,
+                    customerDueViewModel
                 )
             }
         }
@@ -108,7 +111,8 @@ modelClass.isAssignableFrom(CustomerDueViewModel::class.java) ->
 private fun AmarHisabRoot(
     dashboardViewModel: DashboardViewModel,
     saleFormViewModel: SaleFormViewModel,
-    saleHistoryViewModel: SaleHistoryViewModel
+    saleHistoryViewModel: SaleHistoryViewModel,
+    customerDueViewModel: CustomerDueViewModel
 ) {
     var page by rememberSaveable {
         mutableStateOf("dashboard")
@@ -126,10 +130,16 @@ private fun AmarHisabRoot(
                 onBack = { page = "dashboard" }
             )
 
+            "customerDues" -> CustomerDueScreen(
+                viewModel = customerDueViewModel,
+                onBack = { page = "dashboard" }
+            )
+
             else -> DashboardScreen(
                 viewModel = dashboardViewModel,
                 onAddSale = { page = "sale" },
-                onShowHistory = { page = "history" }
+                onShowHistory = { page = "history" },
+                onShowCustomerDues = { page = "customerDues" }
             )
         }
     }
@@ -139,7 +149,8 @@ private fun AmarHisabRoot(
 private fun DashboardScreen(
     viewModel: DashboardViewModel,
     onAddSale: () -> Unit,
-    onShowHistory: () -> Unit
+    onShowHistory: () -> Unit,
+    onShowCustomerDues: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -278,9 +289,18 @@ private fun DashboardScreen(
                 Text("আজকের বিক্রির তালিকা দেখুন")
             }
 
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedButton(
+                onClick = onShowCustomerDues,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("কাস্টমারের বাকি হিসাব")
+            }
+
             Spacer(Modifier.height(12.dp))
 
-            Text("পরবর্তী ধাপে খরচ, কাস্টমার ও রিপোর্ট যুক্ত করা হবে।")
+            Text("পরবর্তী ধাপে খরচ ও রিপোর্ট যুক্ত করা হবে।")
         }
 
         Spacer(Modifier.height(24.dp))
