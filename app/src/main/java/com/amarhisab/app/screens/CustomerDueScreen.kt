@@ -750,62 +750,114 @@ private fun OutstandingSummaryCard(amount: Long) {
     }
 }
 
+
 @Composable
 private fun CustomerDueHistoryCard(
     item: DueListItem,
     onReceive: () -> Unit
 ) {
+    val dateText = java.text.SimpleDateFormat(
+        "dd MMM yyyy",
+        java.util.Locale("bn", "BD")
+    ).format(java.util.Date(item.due.issueDate))
+
+    val timeText = java.text.SimpleDateFormat(
+        "hh:mm a",
+        java.util.Locale("bn", "BD")
+    ).format(java.util.Date(item.due.issueDate))
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
-        shape = RoundedCornerShape(18.dp)
+        shape = RoundedCornerShape(18.dp),
+        elevation = CardDefaults.cardElevation(1.dp)
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                "বাকির পরিমাণ: ${formatTaka(item.due.principalPoisha)}",
-                style = MaterialTheme.typography.titleMedium
-            )
-
-            Spacer(Modifier.height(6.dp))
-
-            Text("জমা: ${formatTaka(item.due.paidPoisha)}")
-
-            Text(
-                "বাকি আছে: ${formatTaka(item.outstandingPoisha)}",
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.titleMedium
-            )
-
-            if (item.due.note.isNotBlank()) {
-                Text("বিবরণ: ${item.due.note}")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier.width(92.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(
+                    modifier = Modifier.padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("▣", color = MaterialTheme.colorScheme.primary)
+                    Text(dateText, style = MaterialTheme.typography.labelMedium)
+                    Text(timeText, style = MaterialTheme.typography.labelSmall)
+                }
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.width(10.dp))
 
-            Text(
-                "তারিখ: ${formatDate(item.due.issueDate)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            VerticalDivider(
+                modifier = Modifier.height(112.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
             )
 
+            Spacer(Modifier.width(10.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text("বাকির পরিমাণ", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    formatTaka(item.due.principalPoisha),
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Spacer(Modifier.height(5.dp))
+
+                Text("জমা: ${formatTaka(item.due.paidPoisha)}")
+
+                Spacer(Modifier.height(5.dp))
+
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(30.dp)
+                ) {
+                    Text(
+                        "বাকি: ${formatTaka(item.outstandingPoisha)}",
+                        modifier = Modifier.padding(
+                            horizontal = 9.dp,
+                            vertical = 6.dp
+                        ),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+
+                if (item.due.note.isNotBlank()) {
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        item.due.note,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
             if (item.outstandingPoisha > 0) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.width(5.dp))
+
                 OutlinedButton(
                     onClick = onReceive,
-                    modifier = Modifier.fillMaxWidth()
+                    contentPadding = PaddingValues(
+                        horizontal = 6.dp,
+                        vertical = 8.dp
+                    ),
+                    modifier = Modifier.width(88.dp)
                 ) {
-                    Text("টাকা আদায় করুন")
+                    Text("৳ আদায়")
                 }
-            } else {
-                Text(
-                    "✓ সম্পূর্ণ পরিশোধ হয়েছে",
-                    color = MaterialTheme.colorScheme.primary
-                )
             }
         }
     }
 }
+
 
 @Composable
 private fun EmptyCustomerMessage(message: String) {
