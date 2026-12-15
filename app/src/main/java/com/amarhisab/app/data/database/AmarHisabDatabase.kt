@@ -1,12 +1,15 @@
+
 package com.amarhisab.app.data.database
 
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.amarhisab.app.data.models.AppSettings
 import com.amarhisab.app.data.models.Business
+import com.amarhisab.app.data.models.CashbookAdjustment
 import com.amarhisab.app.data.models.Customer
 import com.amarhisab.app.data.models.DueRecord
 import com.amarhisab.app.data.models.ExpenseCategory
@@ -27,9 +30,10 @@ import com.amarhisab.app.data.models.TransactionRecord
         Payment::class,
         AppSettings::class,
         Product::class,
-        SaleItem::class
+        SaleItem::class,
+        CashbookAdjustment::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AmarHisabDatabase : RoomDatabase() {
@@ -44,6 +48,7 @@ abstract class AmarHisabDatabase : RoomDatabase() {
     abstract fun appSettingsDao(): AppSettingsDao
     abstract fun productDao(): ProductDao
     abstract fun saleItemDao(): SaleItemDao
+    abstract fun cashbookAdjustmentDao(): CashbookAdjustmentDao
 
     companion object {
         const val DATABASE_NAME = "amar_hisab.db"
@@ -51,10 +56,56 @@ abstract class AmarHisabDatabase : RoomDatabase() {
         @Volatile
         private var instance: AmarHisabDatabase? = null
 
-        /** Returns the one shared database. Safe to call from any thread. */
+        /**
+         * Version 1 -> 2:
+         * Adds the cashbook adjustments table without deleting existing data.
+         */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cashbook_adjustments` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `businessId` INTEGER NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `amountPoisha` INTEGER NOT NULL,
+                        `effectiveDate` INTEGER NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `isDeleted` INTEGER NOT NULL,
+                        `deletedAt` INTEGER,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        FOREIGN KEY(`businessId`)
+                            REFERENCES `businesses`(`id`)
+                            ON UPDATE NO ACTION
+                            ON DELETE RESTRICT
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS
+                    `index_cashbook_adjustments_businessId`
+                    ON `cashbook_adjustments` (`businessId`)
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS
+                    `index_cashbook_adjustments_businessId_effectiveDate`
+                    ON `cashbook_adjustments` (`businessId`, `effectiveDate`)
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AmarHisabDatabase {
             return instance ?: synchronized(this) {
-                instance ?: build(context.applicationContext).also { instance = it }
+                instance ?: build(context.applicationContext).also {
+                    instance = it
+                }
             }
         }
 
@@ -64,15 +115,17 @@ abstract class AmarHisabDatabase : RoomDatabase() {
                 AmarHisabDatabase::class.java,
                 DATABASE_NAME
             )
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(SeedCallback)
-                // Never add fallbackToDestructiveMigration(): it would wipe financial data.
+                // Never use fallbackToDestructiveMigration().
+                // It can erase financial records.
                 .build()
         }
 
-        /** Creates the single settings row the first time the database file is created. */
         private object SeedCallback : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
+
                 db.execSQL(
                     "INSERT OR IGNORE INTO app_settings " +
                         "(id, activeBusinessId, languageCode, themeMode, lastBackupAt) " +
