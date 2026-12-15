@@ -4,6 +4,7 @@ package com.amarhisab.app.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amarhisab.app.data.database.DueListItem
+import com.amarhisab.app.data.models.Customer
 import com.amarhisab.app.data.models.CustomerBalance
 import com.amarhisab.app.data.models.DueDirection
 import com.amarhisab.app.data.models.DueKind
@@ -30,6 +31,7 @@ data class CustomerDueUiState(
     val isLoading: Boolean = true,
     val businessId: Long? = null,
     val customers: List<CustomerBalance> = emptyList(),
+    val customerDetails: List<Customer> = emptyList(),
     val dues: List<DueListItem> = emptyList(),
     val isSaving: Boolean = false,
     val message: String? = null
@@ -62,25 +64,23 @@ class CustomerDueViewModel(
         appSettingsRepository.observeActiveBusiness()
             .flatMapLatest { business ->
                 if (business == null) {
-                    flowOf(
-                        CustomerDueUiState(
-                            isLoading = false
-                        )
-                    )
+                    flowOf(CustomerDueUiState(isLoading = false))
                 } else {
                     combine(
                         customerRepository.observeBalances(business.id),
+                        customerRepository.observeCustomers(business.id),
                         dueRepository.observeDues(
                             business.id,
                             DueDirection.RECEIVABLE,
                             DueKind.DUE
                         ),
                         operationState
-                    ) { customers, dues, operation ->
+                    ) { balances, customerDetails, dues, operation ->
                         CustomerDueUiState(
                             isLoading = false,
                             businessId = business.id,
-                            customers = customers,
+                            customers = balances,
+                            customerDetails = customerDetails,
                             dues = dues.filter {
                                 it.due.customerId != null
                             },
@@ -122,6 +122,38 @@ class CustomerDueViewModel(
                 is RepoResult.Failure ->
                     operationState.value =
                         false to "কাস্টমার সংরক্ষণ হয়নি। নাম ও মোবাইল নম্বর যাচাই করুন।"
+            }
+        }
+    }
+
+    fun updateCustomer(
+        customerId: Long,
+        name: String,
+        phone: String,
+        address: String
+    ) {
+        val businessId = uiState.value.businessId ?: return
+        if (operationState.value.first) return
+
+        viewModelScope.launch {
+            operationState.value = true to null
+
+            when (
+                customerRepository.updateCustomer(
+                    businessId = businessId,
+                    customerId = customerId,
+                    name = name,
+                    phone = phone,
+                    address = address
+                )
+            ) {
+                is RepoResult.Success ->
+                    operationState.value =
+                        false to "কাস্টমারের তথ্য আপডেট হয়েছে।"
+
+                is RepoResult.Failure ->
+                    operationState.value =
+                        false to "তথ্য আপডেট হয়নি। আবার চেষ্টা করুন।"
             }
         }
     }
