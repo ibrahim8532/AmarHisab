@@ -271,26 +271,132 @@ fun CustomerDueScreen(
                         }
                     }
 
-                    1 -> {
-                        DetailInformationCard(
-                            "মোট বাকি",
-                            formatTaka(selectedCustomer.totalDuePoisha)
-                        )
-                        DetailInformationCard(
-                            "মোট জমা",
-                            formatTaka(selectedCustomer.totalReceivedPoisha)
-                        )
-                        DetailInformationCard(
-                            "বর্তমান পাওনা",
-                            formatTaka(selectedCustomer.outstandingPoisha)
-                        )
-                        DetailInformationCard(
-                            "মোট বাকি লেনদেন",
-                            state.dues.count {
-                                it.due.customerId == selectedCustomer.customerId
-                            }.toString() + " টি"
-                        )
-                    }
+                    
+1 -> {
+    val customerDues = state.dues.filter {
+        it.due.customerId == selectedCustomer.customerId
+    }
+
+    val openCount = customerDues.count {
+        it.outstandingPoisha > 0
+    }
+
+    val paidCount = customerDues.count {
+        it.outstandingPoisha <= 0
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            "হিসাবের সারসংক্ষেপ",
+            style = MaterialTheme.typography.titleLarge
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Card(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("মোট বাকি")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        formatTaka(selectedCustomer.totalDuePoisha),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
+            }
+
+            Card(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("মোট জমা")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        formatTaka(selectedCustomer.totalReceivedPoisha),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer
+            )
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text(
+                    "বর্তমান পাওনা",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    formatTaka(selectedCustomer.outstandingPoisha),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Card(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("চলমান বাকি")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "$openCount টি",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            Card(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("পরিশোধ সম্পন্ন")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "$paidCount টি",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+
+        DetailInformationCard(
+            "মোট বাকি লেনদেন",
+            "${customerDues.size} টি"
+        )
+    }
+}
+
 
                     2 -> {
                         DetailInformationCard(
