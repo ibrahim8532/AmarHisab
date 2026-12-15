@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -37,6 +38,31 @@ import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val AmarHisabColorScheme = lightColorScheme(
+    primary = Color(0xFF1B8A4B),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFD9F2E3),
+    onPrimaryContainer = Color(0xFF063D20),
+
+    secondary = Color(0xFF0F5C32),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE2F3E8),
+    onSecondaryContainer = Color(0xFF123D25),
+
+    background = Color(0xFFF7FBF8),
+    onBackground = Color(0xFF17231B),
+
+    surface = Color.White,
+    onSurface = Color(0xFF17231B),
+
+    surfaceVariant = Color(0xFFEAF3EC),
+    onSurfaceVariant = Color(0xFF425348),
+
+    outline = Color(0xFF718477),
+    error = Color(0xFFBA1A1A),
+    onError = Color.White
+)
 
 class MainActivity : AppCompatActivity() {
 
@@ -149,7 +175,9 @@ class MainActivity : AppCompatActivity() {
             ViewModelProvider(this, factory)[ProductViewModel::class.java]
 
         setContent {
-            MaterialTheme {
+            MaterialTheme(
+                colorScheme = AmarHisabColorScheme
+            ) {
                 AmarHisabRoot(
                     dashboardViewModel = dashboardViewModel,
                     saleFormViewModel = saleFormViewModel,
