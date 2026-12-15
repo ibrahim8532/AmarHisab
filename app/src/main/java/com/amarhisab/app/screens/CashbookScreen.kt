@@ -1,20 +1,13 @@
 
 package com.amarhisab.app.screens
 
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import com.amarhisab.app.data.models.CashbookAdjustmentType
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amarhisab.app.data.models.CashDirection
+import com.amarhisab.app.data.models.CashbookAdjustmentType
 import com.amarhisab.app.data.models.CashbookEntry
 import com.amarhisab.app.utils.Money
 import com.amarhisab.app.viewmodels.CashbookViewModel
@@ -39,32 +33,34 @@ private val PageBackground = Color(0xFFF8FBF8)
 private val CardBackground = Color.White
 private val SecondaryText = Color(0xFF737D75)
 
-var showAdjustmentDialog by remember { mutableStateOf(false) }
-var adjustmentType by remember {
-    mutableStateOf(CashbookAdjustmentType.OWNER_DEPOSIT)
-}
-var amountText by remember { mutableStateOf("") }
-var noteText by remember { mutableStateOf("") }
-
-val message by viewModel.message.collectAsState()
-val isSaving by viewModel.isSaving.collectAsState()
-
-var showAdjustmentDialog by remember { mutableStateOf(false) }
-var adjustmentType by remember {
-    mutableStateOf(CashbookAdjustmentType.OWNER_DEPOSIT)
-}
-var amountText by remember { mutableStateOf("") }
-var noteText by remember { mutableStateOf("") }
-
-val message by viewModel.message.collectAsState()
-val isSaving by viewModel.isSaving.collectAsState()
-
 @Composable
 fun CashbookScreen(
     viewModel: CashbookViewModel,
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val message by viewModel.message.collectAsState()
+    val isSaving by viewModel.isSaving.collectAsState()
+
+    var showAdjustmentDialog by remember {
+        mutableStateOf(false)
+    }
+
+    var adjustmentType by remember {
+        mutableStateOf(CashbookAdjustmentType.OWNER_DEPOSIT)
+    }
+
+    var amountText by remember {
+        mutableStateOf("")
+    }
+
+    var noteText by remember {
+        mutableStateOf("")
+    }
+
+    var inputError by remember {
+        mutableStateOf<String?>(null)
+    }
 
     Column(
         modifier = Modifier
@@ -101,7 +97,7 @@ fun CashbookScreen(
             style = MaterialTheme.typography.bodyMedium
         )
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         DateNavigation(
             dateMillis = state.selectedDateMillis,
@@ -110,135 +106,110 @@ fun CashbookScreen(
             onNext = viewModel::showNextDay
         )
 
-Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Button(
-        onClick = {
-            adjustmentType = CashbookAdjustmentType.OPENING_BALANCE
-            amountText = ""
-            noteText = ""
-            showAdjustmentDialog = true
-        },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text("প্রাথমিক নগদ ব্যালেন্স যোগ করুন")
-    }
+        Spacer(Modifier.height(12.dp))
 
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(
+        // Opening balance button
+        Button(
             onClick = {
-                adjustmentType = CashbookAdjustmentType.OWNER_DEPOSIT
+                adjustmentType =
+                    CashbookAdjustmentType.OPENING_BALANCE
                 amountText = ""
                 noteText = ""
+                inputError = null
+                viewModel.clearMessage()
                 showAdjustmentDialog = true
             },
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = DarkGreen
+            ),
+            shape = RoundedCornerShape(12.dp)
         ) {
-            Text("মালিকের জমা")
+            Text("প্রাথমিক নগদ ব্যালেন্স যোগ করুন")
         }
 
-        OutlinedButton(
-            onClick = {
-                adjustmentType = CashbookAdjustmentType.OWNER_WITHDRAWAL
-                amountText = ""
-                noteText = ""
-                showAdjustmentDialog = true
-            },
-            modifier = Modifier.weight(1f)
-        ) {
-            Text("মালিকের উত্তোলন")
-        }
-    }
-}
+        Spacer(Modifier.height(8.dp))
 
-if (showAdjustmentDialog) {
-    AlertDialog(
-        onDismissRequest = {
-            if (!isSaving) showAdjustmentDialog = false
-        },
-        title = {
-            Text(
-                when (adjustmentType) {
-                    CashbookAdjustmentType.OPENING_BALANCE ->
-                        "প্রাথমিক নগদ ব্যালেন্স"
-                    CashbookAdjustmentType.OWNER_DEPOSIT ->
-                        "মালিকের জমা"
-                    CashbookAdjustmentType.OWNER_WITHDRAWAL ->
-                        "মালিকের উত্তোলন"
-                }
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    label = { Text("টাকার পরিমাণ (৳)") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = noteText,
-                    onValueChange = { noteText = it },
-                    label = { Text("নোট (ঐচ্ছিক)") },
-                    singleLine = true
-                )
-                message?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !isSaving,
+        // Owner deposit and withdrawal
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
                 onClick = {
-                    val amount = Money.parse(amountText)
-                    if (amount == null || amount <= 0L) {
-                        viewModel.clearMessage()
-                    } else {
-                        viewModel.addAdjustment(
-                            adjustmentType,
-                            amount,
-                            noteText
-                        )
-                        showAdjustmentDialog = false
-                    }
-                }
-            ) {
-                Text(if (isSaving) "সংরক্ষণ হচ্ছে..." else "সংরক্ষণ")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    showAdjustmentDialog = false
+                    adjustmentType =
+                        CashbookAdjustmentType.OWNER_DEPOSIT
+                    amountText = ""
+                    noteText = ""
+                    inputError = null
                     viewModel.clearMessage()
-                }
+                    showAdjustmentDialog = true
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = CashGreen
+                )
             ) {
-                Text("বাতিল")
+                Text("মালিকের জমা")
+            }
+
+            OutlinedButton(
+                onClick = {
+                    adjustmentType =
+                        CashbookAdjustmentType.OWNER_WITHDRAWAL
+                    amountText = ""
+                    noteText = ""
+                    inputError = null
+                    viewModel.clearMessage()
+                    showAdjustmentDialog = true
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = CashRed
+                )
+            ) {
+                Text("মালিকের উত্তোলন")
             }
         }
-    )
-}
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
+        // Cashbook content
         when {
             state.isLoading -> {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize(),
+                        .weight(1f)
+                        .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = CashGreen)
+                    CircularProgressIndicator(
+                        color = CashGreen
+                    )
                 }
             }
 
             state.businessId == null -> {
-                Text("আগে একটি ব্যবসা তৈরি করুন।")
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "আগে একটি ব্যবসা তৈরি করুন।",
+                        color = SecondaryText
+                    )
+                }
             }
 
             else -> {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
@@ -276,8 +247,6 @@ if (showAdjustmentDialog) {
                     }
 
                     item {
-                        Spacer(Modifier.height(2.dp))
-
                         Text(
                             text = "আজকের নগদ লেনদেন",
                             style = MaterialTheme.typography.headlineSmall,
@@ -299,7 +268,8 @@ if (showAdjustmentDialog) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(28.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                                    horizontalAlignment =
+                                        Alignment.CenterHorizontally
                                 ) {
                                     Text(
                                         text = "কোনো লেনদেন নেই",
@@ -336,6 +306,123 @@ if (showAdjustmentDialog) {
                 }
             }
         }
+    }
+
+    // Add opening balance / owner movement dialog
+    if (showAdjustmentDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!isSaving) {
+                    showAdjustmentDialog = false
+                    viewModel.clearMessage()
+                }
+            },
+            title = {
+                Text(
+                    text = when (adjustmentType) {
+                        CashbookAdjustmentType.OPENING_BALANCE ->
+                            "প্রাথমিক নগদ ব্যালেন্স"
+
+                        CashbookAdjustmentType.OWNER_DEPOSIT ->
+                            "মালিকের জমা"
+
+                        CashbookAdjustmentType.OWNER_WITHDRAWAL ->
+                            "মালিকের উত্তোলন"
+                    },
+                    color = DarkGreen,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = {
+                            amountText = it
+                            inputError = null
+                        },
+                        label = {
+                            Text("টাকার পরিমাণ (৳)")
+                        },
+                        singleLine = true,
+                        enabled = !isSaving,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = noteText,
+                        onValueChange = {
+                            noteText = it
+                        },
+                        label = {
+                            Text("নোট (ঐচ্ছিক)")
+                        },
+                        singleLine = true,
+                        enabled = !isSaving,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    inputError?.let {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    message?.let {
+                        Text(
+                            text = it,
+                            color = if (it.contains("সংরক্ষণ হয়েছে")) {
+                                CashGreen
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !isSaving,
+                    onClick = {
+                        val amount = Money.parse(amountText)
+
+                        if (amount == null || amount <= 0L) {
+                            inputError =
+                                "সঠিক টাকার পরিমাণ লিখুন।"
+                        } else {
+                            inputError = null
+
+                            viewModel.addAdjustment(
+                                type = adjustmentType,
+                                amountPoisha = amount,
+                                note = noteText
+                            )
+                        }
+                    }
+                ) {
+                    Text(
+                        if (isSaving) "সংরক্ষণ হচ্ছে..."
+                        else "সংরক্ষণ"
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isSaving,
+                    onClick = {
+                        showAdjustmentDialog = false
+                        viewModel.clearMessage()
+                    }
+                ) {
+                    Text("বন্ধ করুন")
+                }
+            }
+        )
     }
 }
 
@@ -404,7 +491,10 @@ private fun OpeningBalanceCard(amount: Long) {
         Spacer(Modifier.height(8.dp))
 
         Text(
-            text = Money.formatWithSymbol(amount, Locale("bn", "BD")),
+            text = Money.formatWithSymbol(
+                amount,
+                Locale("bn", "BD")
+            ),
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
             color = CashGreen
