@@ -39,6 +39,8 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
+private lateinit var productViewModel: ProductViewModel
+
     private lateinit var dashboardViewModel: DashboardViewModel
     private lateinit var saleFormViewModel: SaleFormViewModel
     private lateinit var saleHistoryViewModel: SaleHistoryViewModel
