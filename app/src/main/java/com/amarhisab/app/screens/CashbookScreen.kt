@@ -49,6 +49,16 @@ var noteText by remember { mutableStateOf("") }
 val message by viewModel.message.collectAsState()
 val isSaving by viewModel.isSaving.collectAsState()
 
+var showAdjustmentDialog by remember { mutableStateOf(false) }
+var adjustmentType by remember {
+    mutableStateOf(CashbookAdjustmentType.OWNER_DEPOSIT)
+}
+var amountText by remember { mutableStateOf("") }
+var noteText by remember { mutableStateOf("") }
+
+val message by viewModel.message.collectAsState()
+val isSaving by viewModel.isSaving.collectAsState()
+
 @Composable
 fun CashbookScreen(
     viewModel: CashbookViewModel,
