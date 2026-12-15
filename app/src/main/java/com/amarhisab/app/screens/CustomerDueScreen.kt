@@ -751,6 +751,7 @@ private fun OutstandingSummaryCard(amount: Long) {
 }
 
 
+
 @Composable
 private fun CustomerDueHistoryCard(
     item: DueListItem,
@@ -769,94 +770,170 @@ private fun CustomerDueHistoryCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 7.dp),
         shape = RoundedCornerShape(18.dp),
-        elevation = CardDefaults.cardElevation(1.dp)
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 2.dp
+        ),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(14.dp)
         ) {
-            Surface(
-                modifier = Modifier.width(92.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    modifier = Modifier.padding(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                // তারিখ ও সময়
+                Surface(
+                    modifier = Modifier.width(92.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
-                    Text("▣", color = MaterialTheme.colorScheme.primary)
-                    Text(dateText, style = MaterialTheme.typography.labelMedium)
-                    Text(timeText, style = MaterialTheme.typography.labelSmall)
+                    Column(
+                        modifier = Modifier.padding(
+                            horizontal = 5.dp,
+                            vertical = 12.dp
+                        ),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            "▣",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+
+                        Spacer(Modifier.height(5.dp))
+
+                        Text(
+                            dateText,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+
+                        Text(
+                            timeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                // টাকার হিসাব
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "বাকির পরিমাণ",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        Text(
+                            formatTaka(item.due.principalPoisha),
+                            style = MaterialTheme.typography.titleMedium,
+                            softWrap = false
+                        )
+                    }
+
+                    Spacer(Modifier.height(9.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "জমা",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        Text(
+                            formatTaka(item.due.paidPoisha),
+                            style = MaterialTheme.typography.bodyMedium,
+                            softWrap = false
+                        )
+                    }
+
+                    Spacer(Modifier.height(9.dp))
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(30.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = 10.dp,
+                                vertical = 8.dp
+                            ),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "বাকি আছে",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+
+                            Text(
+                                formatTaka(item.outstandingPoisha),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.titleSmall,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
             }
 
-            Spacer(Modifier.width(10.dp))
+            if (item.due.note.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
 
-            VerticalDivider(
-                modifier = Modifier.height(112.dp),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-
-            Spacer(Modifier.width(10.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text("বাকির পরিমাণ", style = MaterialTheme.typography.labelMedium)
                 Text(
-                    formatTaka(item.due.principalPoisha),
-                    style = MaterialTheme.typography.titleMedium
+                    "বিবরণ: ${item.due.note}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                Spacer(Modifier.height(5.dp))
-
-                Text("জমা: ${formatTaka(item.due.paidPoisha)}")
-
-                Spacer(Modifier.height(5.dp))
-
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(30.dp)
-                ) {
-                    Text(
-                        "বাকি: ${formatTaka(item.outstandingPoisha)}",
-                        modifier = Modifier.padding(
-                            horizontal = 9.dp,
-                            vertical = 6.dp
-                        ),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-
-                if (item.due.note.isNotBlank()) {
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        item.due.note,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
             }
 
             if (item.outstandingPoisha > 0) {
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.height(12.dp))
 
                 OutlinedButton(
                     onClick = onReceive,
-                    contentPadding = PaddingValues(
-                        horizontal = 6.dp,
-                        vertical = 8.dp
-                    ),
-                    modifier = Modifier.width(88.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(30.dp)
                 ) {
-                    Text("৳ আদায়")
+                    Text("৳ টাকা আদায় করুন")
                 }
+            } else {
+                Spacer(Modifier.height(10.dp))
+
+                Text(
+                    "✓ সম্পূর্ণ টাকা আদায় হয়েছে",
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleSmall
+                )
             }
         }
     }
 }
+
 
 
 @Composable
