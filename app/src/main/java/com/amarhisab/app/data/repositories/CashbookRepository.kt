@@ -4,6 +4,7 @@ package com.amarhisab.app.data.repositories
 import com.amarhisab.app.data.database.PaymentHistoryItem
 import com.amarhisab.app.data.models.CashDirection
 import com.amarhisab.app.data.models.CashEntrySource
+import com.amarhisab.app.data.models.CashbookAdjustmentType
 import com.amarhisab.app.data.models.CashbookEntry
 import com.amarhisab.app.data.models.CashbookSummary
 import com.amarhisab.app.data.models.CashbookUiState
@@ -13,29 +14,18 @@ import com.amarhisab.app.data.models.TransactionType
 import java.util.Calendar
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 
-/**
- * Builds the cashbook from existing CASH transactions and CASH due payments.
- *
- * No financial rows are copied or duplicated.
- * Non-cash transactions and voided payments are excluded.
- */
 class CashbookRepository(
     private val transactionRepository: TransactionRepository,
-    private val paymentRepository: PaymentRepository
+    private val paymentRepository: PaymentRepository,
+    private val adjustmentRepository: CashbookAdjustmentRepository
 ) {
 
-    /**
-     * Observes the cashbook for the selected local calendar day.
-     *
-     * Opening balance = all earlier cash-in minus cash-out.
-     * Closing balance = opening balance + today's cash-in - today's cash-out.
-     */
     fun observeDay(
         businessId: Long,
         selectedDateMillis: Long
     ): Flow<CashbookUiState> {
+
         val calendar = Calendar.getInstance().apply {
             timeInMillis = selectedDateMillis
             set(Calendar.HOUR_OF_DAY, 0)
@@ -51,7 +41,6 @@ class CashbookRepository(
         val transactionsFlow =
             transactionRepository.observeTransactions(businessId)
 
-        // Read the full payment history up to the selected day's end.
         val paymentsFlow =
             paymentRepository.observeHistoryInRange(
                 businessId = businessId,
@@ -59,10 +48,18 @@ class CashbookRepository(
                 endMillis = endMillis
             )
 
+        val adjustmentsFlow =
+            adjustmentRepository.observeBefore(
+                businessId = businessId,
+                endMillis = endMillis
+            )
+
         return combine(
             transactionsFlow,
-            paymentsFlow
-        ) { transactions, paymentItems ->
+            paymentsFlow,
+            adjustmentsFlow
+        ) { transactions, paymentItems, adjustments ->
+
             val entries = mutableListOf<CashbookEntry>()
 
             var openingIn = 0L
@@ -70,6 +67,7 @@ class CashbookRepository(
             var todayIn = 0L
             var todayOut = 0L
 
+            // Cash income and expenses.
             transactions.forEach { transaction ->
                 if (transaction.paymentMethod != PaymentMethod.CASH) {
                     return@forEach
@@ -118,6 +116,7 @@ class CashbookRepository(
                 }
             }
 
+            // Cash received from customers and paid to suppliers.
             paymentItems.forEach { item: PaymentHistoryItem ->
                 val payment = item.payment
 
@@ -172,17 +171,69 @@ class CashbookRepository(
                 }
             }
 
-            val summary = CashbookSummary(
-                openingBalancePoisha = openingIn - openingOut,
-                cashInPoisha = todayIn,
-                cashOutPoisha = todayOut
-            )
+            // Opening cash and owner's cash movements.
+            adjustments.forEach { adjustment ->
+
+                when (adjustment.type) {
+                    CashbookAdjustmentType.OPENING_BALANCE -> {
+                        // Opening balance is the starting cash,
+                        // not today's income or profit.
+                        openingIn += adjustment.amountPoisha
+                    }
+
+                    CashbookAdjustmentType.OWNER_DEPOSIT -> {
+                        if (adjustment.effectiveDate < startMillis) {
+                            openingIn += adjustment.amountPoisha
+                        } else {
+                            todayIn += adjustment.amountPoisha
+
+                            entries.add(
+                                CashbookEntry(
+                                    id = Long.MIN_VALUE + adjustment.id,
+                                    title = "মালিকের জমা",
+                                    note = adjustment.note,
+                                    amountPoisha = adjustment.amountPoisha,
+                                    direction = CashDirection.IN,
+                                    dateMillis = adjustment.effectiveDate,
+                                    source = CashEntrySource.OWNER_MOVEMENT,
+                                    referenceId = adjustment.id
+                                )
+                            )
+                        }
+                    }
+
+                    CashbookAdjustmentType.OWNER_WITHDRAWAL -> {
+                        if (adjustment.effectiveDate < startMillis) {
+                            openingOut += adjustment.amountPoisha
+                        } else {
+                            todayOut += adjustment.amountPoisha
+
+                            entries.add(
+                                CashbookEntry(
+                                    id = Long.MIN_VALUE + adjustment.id,
+                                    title = "মালিকের উত্তোলন",
+                                    note = adjustment.note,
+                                    amountPoisha = adjustment.amountPoisha,
+                                    direction = CashDirection.OUT,
+                                    dateMillis = adjustment.effectiveDate,
+                                    source = CashEntrySource.OWNER_MOVEMENT,
+                                    referenceId = adjustment.id
+                                )
+                            )
+                        }
+                    }
+                }
+            }
 
             CashbookUiState(
                 isLoading = false,
                 businessId = businessId,
                 selectedDateMillis = startMillis,
-                summary = summary,
+                summary = CashbookSummary(
+                    openingBalancePoisha = openingIn - openingOut,
+                    cashInPoisha = todayIn,
+                    cashOutPoisha = todayOut
+                ),
                 entries = entries.sortedByDescending { it.dateMillis }
             )
         }
