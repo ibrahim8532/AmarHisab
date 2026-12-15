@@ -1,8 +1,6 @@
 
 package com.amarhisab.app
 
-import com.amarhisab.app.screens.ModernDashboardScreen
-
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -15,23 +13,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-package com.amarhisab.app.viewmodels
-
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.amarhisab.app.data.database.SaleHistoryRow
 import com.amarhisab.app.data.models.PaymentMethod
-import androidx.lifecycle.viewModelScope
-import com.amarhisab.app.data.database.DueTotals
-import com.amarhisab.app.data.database.TransactionTotals
-import com.amarhisab.app.data.models.Business
-import com.amarhisab.app.data.models.DueDirection
-import com.amarhisab.app.data.repositories.AppSettingsRepository
-import com.amarhisab.app.data.repositories.BusinessRepository
-import com.amarhisab.app.data.repositories.CategoryRepository
 import com.amarhisab.app.data.repositories.DefaultProduct
 import com.amarhisab.app.screens.CashbookScreen
 import com.amarhisab.app.screens.CustomerDueScreen
@@ -76,29 +62,6 @@ private val AmarHisabColorScheme = lightColorScheme(
     outline = Color(0xFF718477),
     error = Color(0xFFBA1A1A),
     onError = Color.White
-import com.amarhisab.app.data.repositories.DueRepository
-import com.amarhisab.app.data.repositories.ProductRepository
-import com.amarhisab.app.data.repositories.RepoError
-import com.amarhisab.app.data.repositories.RepoResult
-import com.amarhisab.app.data.repositories.TransactionRepository
-import com.amarhisab.app.ui.toMessageRes
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import java.util.Calendar
-
-data class DefaultNames(
-    val incomeCategories: List<String>,
-    val expenseCategories: List<String>,
-    val products: List<DefaultProduct>
 )
 
 class MainActivity : AppCompatActivity() {
@@ -240,24 +203,6 @@ private fun AmarHisabRoot(
     reportViewModel: ReportViewModel,
     cashbookViewModel: CashbookViewModel,
     productViewModel: ProductViewModel
-data class DashboardUiState(
-    val isLoading: Boolean = true,
-    val businessId: Long? = null,
-    val businessName: String? = null,
-    val totalIncomePoisha: Long = 0L,
-    val totalExpensePoisha: Long = 0L,
-    val balancePoisha: Long = 0L,
-    val receivablesPoisha: Long = 0L,
-    val payablesPoisha: Long = 0L,
-
-    // Today's income, expense and profit
-    val todayIncomePoisha: Long = 0L,
-    val todayExpensePoisha: Long = 0L,
-    val todayProfitPoisha: Long = 0L,
-
-    val isCreatingBusiness: Boolean = false,
-    val setupErrorRes: Int? = null,
-    val messageRes: Int? = null
 ) {
     var page by rememberSaveable {
         mutableStateOf("dashboard")
@@ -301,20 +246,18 @@ data class DashboardUiState(
                 onBack = { page = "dashboard" }
             )
 
-            else -> ModernDashboardScreen(
-    viewModel = dashboardViewModel,
-    onAddSale = { page = "sale" },
-    onShowHistory = { page = "history" },
-    onShowCustomerDues = { page = "customerDues" },
-    onShowSupplierDues = { page = "supplierDues" },
-    onShowReports = { page = "reports" },
-    onShowCashbook = { page = "cashbook" },
-    onShowProducts = { page = "products" }
-)
+            else -> DashboardScreen(
+                viewModel = dashboardViewModel,
+                onAddSale = { page = "sale" },
+                onShowHistory = { page = "history" },
+                onShowCustomerDues = { page = "customerDues" },
+                onShowSupplierDues = { page = "supplierDues" },
+                onShowReports = { page = "reports" },
+                onShowCashbook = { page = "cashbook" },
+                onShowProducts = { page = "products" }
+            )
         }
     }
-    val hasBusiness: Boolean
-        get() = businessId != null
 }
 
 @Composable
@@ -332,50 +275,7 @@ private fun DashboardScreen(
 
     var businessName by rememberSaveable {
         mutableStateOf("মোলা সিঙ্গারা")
-class DashboardViewModel(
-    private val appSettingsRepository: AppSettingsRepository,
-    private val businessRepository: BusinessRepository,
-    private val categoryRepository: CategoryRepository,
-    private val productRepository: ProductRepository,
-    private val transactionRepository: TransactionRepository,
-    private val dueRepository: DueRepository
-) : ViewModel() {
-
-    private class DashboardData(
-        val business: Business,
-        val totals: TransactionTotals,
-        val todayTotals: TransactionTotals,
-        val receivables: DueTotals,
-        val payables: DueTotals
-    )
-
-    private data class CreationState(
-        val isCreating: Boolean = false,
-        val setupErrorRes: Int? = null,
-        val messageRes: Int? = null
-    )
-
-    private val creation = MutableStateFlow(CreationState())
-
-    /**
-     * Calculates today's date range using the device's local timezone.
-     * End time is exclusive: start of tomorrow.
-     */
-    private fun todayRange(): Triple<Long, Long, Long> {
-        val calendar = Calendar.getInstance()
-        calendar.set(Calendar.HOUR_OF_DAY, 0)
-        calendar.set(Calendar.MINUTE, 0)
-        calendar.set(Calendar.SECOND, 0)
-        calendar.set(Calendar.MILLISECOND, 0)
-
-        val startMillis = calendar.timeInMillis
-        val offsetMillis = calendar.timeZone.getOffset(startMillis).toLong()
-
-        calendar.add(Calendar.DAY_OF_MONTH, 1)
-        val endMillis = calendar.timeInMillis
-
-        return Triple(startMillis, endMillis, offsetMillis)
-}
+    }
 
     Column(
         modifier = Modifier
@@ -420,30 +320,7 @@ class DashboardViewModel(
                         Text(
                             "ব্যবসার নাম সঠিক নয়। আবার চেষ্টা করুন।",
                             color = MaterialTheme.colorScheme.error
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val dataFlow: Flow<DashboardData?> =
-        appSettingsRepository.observeActiveBusiness()
-            .flatMapLatest<Business?, DashboardData?> { business ->
-                if (business == null) {
-                    flowOf<DashboardData?>(null)
-                } else {
-                    val (startMillis, endMillis, _) = todayRange()
-
-                    combine(
-                        transactionRepository.observeAllTimeTotals(business.id),
-                        transactionRepository.observeTotals(
-                            business.id,
-                            startMillis,
-                            endMillis
-                        ),
-                        dueRepository.observeTotals(
-                            business.id,
-                            DueDirection.RECEIVABLE
-                        ),
-                        dueRepository.observeTotals(
-                            business.id,
-                            DueDirection.PAYABLE
-)
+                        )
                     }
 
                     Spacer(Modifier.height(12.dp))
@@ -476,17 +353,10 @@ class DashboardViewModel(
                                 "তৈরি হচ্ছে..."
                             else
                                 "ব্যবসা তৈরি করুন"
-                    ) { totals, todayTotals, receivables, payables ->
-                        DashboardData(
-                            business = business,
-                            totals = totals,
-                            todayTotals = todayTotals,
-                            receivables = receivables,
-                            payables = payables
-)
-}
-}
-}
+                        )
+                    }
+                }
+            }
         } else {
             Text(
                 state.businessName.orEmpty(),
@@ -566,12 +436,6 @@ class DashboardViewModel(
             }
 
             Spacer(Modifier.height(10.dp))
-    val uiState: StateFlow<DashboardUiState> =
-        combine(dataFlow, creation) { data, create ->
-            DashboardUiState(
-                isLoading = false,
-                businessId = data?.business?.id,
-                businessName = data?.business?.name,
 
             OutlinedButton(
                 onClick = onShowSupplierDues,
@@ -579,12 +443,8 @@ class DashboardViewModel(
             ) {
                 Text("সাপ্লাইয়ারের দেনা ও পরিশোধ")
             }
-                totalIncomePoisha =
-                    data?.totals?.totalIncomePoisha ?: 0L,
 
             Spacer(Modifier.height(10.dp))
-                totalExpensePoisha =
-                    data?.totals?.totalExpensePoisha ?: 0L,
 
             OutlinedButton(
                 onClick = onShowReports,
@@ -593,12 +453,8 @@ class DashboardViewModel(
                 Text("দৈনিক ও মাসিক রিপোর্ট")
             }
         }
-                balancePoisha =
-                    data?.totals?.netPoisha ?: 0L,
 
         Spacer(Modifier.height(24.dp))
-                receivablesPoisha =
-                    data?.receivables?.outstandingPoisha ?: 0L,
 
         Text(
             "Amar Hisab • বাংলাদেশি টাকা (৳)",
@@ -607,8 +463,6 @@ class DashboardViewModel(
         )
     }
 }
-                payablesPoisha =
-                    data?.payables?.outstandingPoisha ?: 0L,
 
 @Composable
 private fun SummaryCard(
@@ -632,8 +486,6 @@ private fun SummaryCard(
         }
     }
 }
-                todayIncomePoisha =
-                    data?.todayTotals?.totalIncomePoisha ?: 0L,
 
 @Composable
 private fun SaleEntryScreen(
@@ -654,25 +506,13 @@ private fun SaleEntryScreen(
         OutlinedButton(onClick = onBack) {
             Text("← ফিরে যান")
         }
-                todayExpensePoisha =
-                    data?.todayTotals?.totalExpensePoisha ?: 0L,
 
         Spacer(Modifier.height(12.dp))
-                todayProfitPoisha =
-                    data?.todayTotals?.netPoisha ?: 0L,
 
         Text(
             "বিক্রি যোগ করুন",
             style = MaterialTheme.typography.headlineMedium
-                isCreatingBusiness = create.isCreating,
-                setupErrorRes = create.setupErrorRes,
-                messageRes = create.messageRes
-            )
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = DashboardUiState()
-)
+        )
 
         if (state.isLoading) {
             Text("পণ্য লোড হচ্ছে...")
@@ -690,9 +530,6 @@ private fun SaleEntryScreen(
             ) {
                 Text(state.selectedProduct?.name ?: "পণ্য নির্বাচন করুন")
             }
-    fun createBusiness(name: String, defaults: DefaultNames) {
-        if (creation.value.isCreating) return
-        creation.value = CreationState(isCreating = true)
 
             DropdownMenu(
                 expanded = productMenu,
@@ -705,13 +542,8 @@ private fun SaleEntryScreen(
                             viewModel.onProductSelected(product.id)
                             productMenu = false
                         }
-        viewModelScope.launch {
-            when (val result = businessRepository.addBusiness(name = name)) {
-                is RepoResult.Failure -> {
-                    creation.value = CreationState(
-                        setupErrorRes = result.error.toMessageRes()
-)
-}
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))
@@ -721,10 +553,7 @@ private fun SaleEntryScreen(
                 onValueChange = viewModel::onQuantityChanged,
                 label = { Text("পরিমাণ (পিস)") },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal
-                )
+                singleLine = true
             )
 
             Spacer(Modifier.height(10.dp))
@@ -734,10 +563,7 @@ private fun SaleEntryScreen(
                 onValueChange = viewModel::onUnitPriceChanged,
                 label = { Text("প্রতি পিসের দাম (৳)") },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal
-                )
+                singleLine = true
             )
 
             Spacer(Modifier.height(14.dp))
@@ -751,23 +577,10 @@ private fun SaleEntryScreen(
                     )
                 }
             }
-                is RepoResult.Success -> {
-                    val businessId = result.value
 
             Spacer(Modifier.height(12.dp))
-                    val categories =
-                        categoryRepository.seedDefaultCategories(
-                            businessId,
-                            defaults.incomeCategories,
-                            defaults.expenseCategories
-                        )
 
             Text("পেমেন্ট পদ্ধতি")
-                    val products =
-                        productRepository.seedDefaultProductsWithUnit(
-                            businessId,
-                            defaults.products
-                        )
 
             OutlinedButton(
                 onClick = { paymentMenu = true },
@@ -775,9 +588,6 @@ private fun SaleEntryScreen(
             ) {
                 Text(paymentLabel(state.paymentMethod))
             }
-                    val seedError: RepoError? =
-                        (categories as? RepoResult.Failure)?.error
-                            ?: (products as? RepoResult.Failure)?.error
 
             DropdownMenu(
                 expanded = paymentMenu,
@@ -790,11 +600,9 @@ private fun SaleEntryScreen(
                             viewModel.onPaymentMethodSelected(method)
                             paymentMenu = false
                         }
-                    creation.value = CreationState(
-                        messageRes = seedError?.toMessageRes()
-)
-}
-}
+                    )
+                }
+            }
 
             Spacer(Modifier.height(10.dp))
 
@@ -835,8 +643,8 @@ private fun SaleEntryScreen(
                         "বিক্রি সংরক্ষণ করুন"
                 )
             }
-}
-}
+        }
+    }
 }
 
 @Composable
@@ -889,9 +697,7 @@ private fun SaleHistoryScreen(
                 }
             }
         }
-    fun clearSetupError() {
-        creation.update { it.copy(setupErrorRes = null) }
-}
+    }
 }
 
 @Composable
@@ -927,9 +733,7 @@ private fun SaleHistoryCard(
                 style = MaterialTheme.typography.bodySmall
             )
         }
-    fun messageShown() {
-        creation.update { it.copy(messageRes = null) }
-}
+    }
 }
 
 private fun paymentLabel(method: PaymentMethod): String =
