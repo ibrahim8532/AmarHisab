@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amarhisab.app.data.models.CashDirection
+import com.amarhisab.app.data.models.CashEntrySource
 import com.amarhisab.app.data.models.CashbookAdjustmentType
 import com.amarhisab.app.data.models.CashbookEntry
 import com.amarhisab.app.utils.Money
@@ -28,7 +29,6 @@ private val CashGreen = Color(0xFF16834A)
 private val LightGreen = Color(0xFFEAF6EE)
 private val DarkGreen = Color(0xFF075D32)
 private val CashRed = Color(0xFFCE3737)
-private val LightRed = Color(0xFFFFEEEE)
 private val PageBackground = Color(0xFFF8FBF8)
 private val CardBackground = Color.White
 private val SecondaryText = Color(0xFF737D75)
@@ -42,24 +42,41 @@ fun CashbookScreen(
     val message by viewModel.message.collectAsState()
     val isSaving by viewModel.isSaving.collectAsState()
 
-    var showAdjustmentDialog by remember {
-        mutableStateOf(false)
-    }
+    var showAdjustmentDialog by remember { mutableStateOf(false) }
+    var editingEntry by remember { mutableStateOf<CashbookEntry?>(null) }
+    var deletingEntry by remember { mutableStateOf<CashbookEntry?>(null) }
 
     var adjustmentType by remember {
         mutableStateOf(CashbookAdjustmentType.OWNER_DEPOSIT)
     }
+    var amountText by remember { mutableStateOf("") }
+    var noteText by remember { mutableStateOf("") }
+    var inputError by remember { mutableStateOf<String?>(null) }
 
-    var amountText by remember {
-        mutableStateOf("")
+    fun openNewAdjustment(type: CashbookAdjustmentType) {
+        editingEntry = null
+        adjustmentType = type
+        amountText = ""
+        noteText = ""
+        inputError = null
+        viewModel.clearMessage()
+        showAdjustmentDialog = true
     }
 
-    var noteText by remember {
-        mutableStateOf("")
-    }
+    fun openEditAdjustment(entry: CashbookEntry) {
+        if (entry.source != CashEntrySource.OWNER_MOVEMENT) return
 
-    var inputError by remember {
-        mutableStateOf<String?>(null)
+        editingEntry = entry
+        adjustmentType = if (entry.direction == CashDirection.IN) {
+            CashbookAdjustmentType.OWNER_DEPOSIT
+        } else {
+            CashbookAdjustmentType.OWNER_WITHDRAWAL
+        }
+        amountText = Money.format(entry.amountPoisha, Locale.US)
+        noteText = entry.note
+        inputError = null
+        viewModel.clearMessage()
+        showAdjustmentDialog = true
     }
 
     Column(
@@ -108,16 +125,9 @@ fun CashbookScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        // Opening balance button
         Button(
             onClick = {
-                adjustmentType =
-                    CashbookAdjustmentType.OPENING_BALANCE
-                amountText = ""
-                noteText = ""
-                inputError = null
-                viewModel.clearMessage()
-                showAdjustmentDialog = true
+                openNewAdjustment(CashbookAdjustmentType.OPENING_BALANCE)
             },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
@@ -130,20 +140,13 @@ fun CashbookScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        // Owner deposit and withdrawal
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
                 onClick = {
-                    adjustmentType =
-                        CashbookAdjustmentType.OWNER_DEPOSIT
-                    amountText = ""
-                    noteText = ""
-                    inputError = null
-                    viewModel.clearMessage()
-                    showAdjustmentDialog = true
+                    openNewAdjustment(CashbookAdjustmentType.OWNER_DEPOSIT)
                 },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
@@ -156,13 +159,7 @@ fun CashbookScreen(
 
             OutlinedButton(
                 onClick = {
-                    adjustmentType =
-                        CashbookAdjustmentType.OWNER_WITHDRAWAL
-                    amountText = ""
-                    noteText = ""
-                    inputError = null
-                    viewModel.clearMessage()
-                    showAdjustmentDialog = true
+                    openNewAdjustment(CashbookAdjustmentType.OWNER_WITHDRAWAL)
                 },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
@@ -176,7 +173,6 @@ fun CashbookScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // Cashbook content
         when {
             state.isLoading -> {
                 Box(
@@ -185,9 +181,7 @@ fun CashbookScreen(
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(
-                        color = CashGreen
-                    )
+                    CircularProgressIndicator(color = CashGreen)
                 }
             }
 
@@ -268,8 +262,7 @@ fun CashbookScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(28.dp),
-                                    horizontalAlignment =
-                                        Alignment.CenterHorizontally
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
                                         text = "কোনো লেনদেন নেই",
@@ -291,7 +284,17 @@ fun CashbookScreen(
                             items = state.entries,
                             key = { it.id }
                         ) { entry ->
-                            CashEntryCard(entry)
+                            CashEntryCard(
+                                entry = entry,
+                                onEdit = {
+                                    openEditAdjustment(entry)
+                                },
+                                onDelete = {
+                                    if (entry.source == CashEntrySource.OWNER_MOVEMENT) {
+                                        deletingEntry = entry
+                                    }
+                                }
+                            )
                         }
                     }
 
@@ -308,26 +311,28 @@ fun CashbookScreen(
         }
     }
 
-    // Add opening balance / owner movement dialog
     if (showAdjustmentDialog) {
         AlertDialog(
             onDismissRequest = {
                 if (!isSaving) {
                     showAdjustmentDialog = false
+                    editingEntry = null
                     viewModel.clearMessage()
                 }
             },
             title = {
                 Text(
-                    text = when (adjustmentType) {
-                        CashbookAdjustmentType.OPENING_BALANCE ->
-                            "প্রাথমিক নগদ ব্যালেন্স"
-
-                        CashbookAdjustmentType.OWNER_DEPOSIT ->
-                            "মালিকের জমা"
-
-                        CashbookAdjustmentType.OWNER_WITHDRAWAL ->
-                            "মালিকের উত্তোলন"
+                    text = if (editingEntry != null) {
+                        "হিসাব সম্পাদনা"
+                    } else {
+                        when (adjustmentType) {
+                            CashbookAdjustmentType.OPENING_BALANCE ->
+                                "প্রাথমিক নগদ ব্যালেন্স"
+                            CashbookAdjustmentType.OWNER_DEPOSIT ->
+                                "মালিকের জমা"
+                            CashbookAdjustmentType.OWNER_WITHDRAWAL ->
+                                "মালিকের উত্তোলন"
+                        }
                     },
                     color = DarkGreen,
                     fontWeight = FontWeight.Bold
@@ -343,9 +348,7 @@ fun CashbookScreen(
                             amountText = it
                             inputError = null
                         },
-                        label = {
-                            Text("টাকার পরিমাণ (৳)")
-                        },
+                        label = { Text("টাকার পরিমাণ (৳)") },
                         singleLine = true,
                         enabled = !isSaving,
                         modifier = Modifier.fillMaxWidth()
@@ -353,12 +356,8 @@ fun CashbookScreen(
 
                     OutlinedTextField(
                         value = noteText,
-                        onValueChange = {
-                            noteText = it
-                        },
-                        label = {
-                            Text("নোট (ঐচ্ছিক)")
-                        },
+                        onValueChange = { noteText = it },
+                        label = { Text("নোট (ঐচ্ছিক)") },
                         singleLine = true,
                         enabled = !isSaving,
                         modifier = Modifier.fillMaxWidth()
@@ -375,11 +374,10 @@ fun CashbookScreen(
                     message?.let {
                         Text(
                             text = it,
-                            color = if (it.contains("সংরক্ষণ হয়েছে")) {
-                                CashGreen
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
+                            color = if (
+                                it.contains("সংরক্ষণ হয়েছে") ||
+                                it.contains("সংশোধন হয়েছে")
+                            ) CashGreen else MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -392,23 +390,32 @@ fun CashbookScreen(
                         val amount = Money.parse(amountText)
 
                         if (amount == null || amount <= 0L) {
-                            inputError =
-                                "সঠিক টাকার পরিমাণ লিখুন।"
+                            inputError = "সঠিক টাকার পরিমাণ লিখুন।"
                         } else {
                             inputError = null
+                            val oldEntry = editingEntry
 
-                            viewModel.addAdjustment(
-                                type = adjustmentType,
-                                amountPoisha = amount,
-                                note = noteText
-                            )
+                            if (oldEntry != null) {
+                                viewModel.updateAdjustment(
+                                    adjustmentId = oldEntry.referenceId,
+                                    amountPoisha = amount,
+                                    effectiveDate = oldEntry.dateMillis,
+                                    note = noteText
+                                )
+                            } else {
+                                viewModel.addAdjustment(
+                                    type = adjustmentType,
+                                    amountPoisha = amount,
+                                    note = noteText
+                                )
+                            }
+
+                            showAdjustmentDialog = false
+                            editingEntry = null
                         }
                     }
                 ) {
-                    Text(
-                        if (isSaving) "সংরক্ষণ হচ্ছে..."
-                        else "সংরক্ষণ"
-                    )
+                    Text(if (isSaving) "সংরক্ষণ হচ্ছে..." else "সংরক্ষণ")
                 }
             },
             dismissButton = {
@@ -416,10 +423,48 @@ fun CashbookScreen(
                     enabled = !isSaving,
                     onClick = {
                         showAdjustmentDialog = false
+                        editingEntry = null
                         viewModel.clearMessage()
                     }
                 ) {
-                    Text("বন্ধ করুন")
+                    Text("বাতিল")
+                }
+            }
+        )
+    }
+
+    deletingEntry?.let { entry ->
+        AlertDialog(
+            onDismissRequest = {
+                deletingEntry = null
+            },
+            title = {
+                Text("এন্ট্রি মুছে ফেলবেন?")
+            },
+            text = {
+                Text(
+                    "এই এন্ট্রিটি ক্যাশবুক থেকে সরানো হবে। " +
+                        "ডেটাবেসে এটি সফট-ডিলিট হিসেবে থাকবে।"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !isSaving,
+                    onClick = {
+                        viewModel.deleteAdjustment(entry.referenceId)
+                        deletingEntry = null
+                    }
+                ) {
+                    Text("হ্যাঁ, মুছুন", color = CashRed)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        deletingEntry = null
+                    }
+                ) {
+                    Text("বাতিল")
                 }
             }
         )
@@ -491,10 +536,7 @@ private fun OpeningBalanceCard(amount: Long) {
         Spacer(Modifier.height(8.dp))
 
         Text(
-            text = Money.formatWithSymbol(
-                amount,
-                Locale("bn", "BD")
-            ),
+            text = Money.formatWithSymbol(amount, Locale("bn", "BD")),
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
             color = CashGreen
@@ -530,10 +572,7 @@ private fun SmallBalanceCard(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                text = Money.formatWithSymbol(
-                    amount,
-                    Locale("bn", "BD")
-                ),
+                text = Money.formatWithSymbol(amount, Locale("bn", "BD")),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = if (isIncome) CashGreen else CashRed
@@ -566,10 +605,7 @@ private fun ClosingBalanceCard(amount: Long) {
             Spacer(Modifier.height(10.dp))
 
             Text(
-                text = Money.formatWithSymbol(
-                    amount,
-                    Locale("bn", "BD")
-                ),
+                text = Money.formatWithSymbol(amount, Locale("bn", "BD")),
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 color = CashGreen
@@ -579,8 +615,13 @@ private fun ClosingBalanceCard(amount: Long) {
 }
 
 @Composable
-private fun CashEntryCard(entry: CashbookEntry) {
+private fun CashEntryCard(
+    entry: CashbookEntry,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
     val isIncome = entry.direction == CashDirection.IN
+    val canEdit = entry.source == CashEntrySource.OWNER_MOVEMENT
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -589,56 +630,75 @@ private fun CashEntryCard(entry: CashbookEntry) {
             containerColor = CardBackground
         )
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(17.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(17.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f)
+            Row(
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = entry.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = DarkGreen
-                )
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = entry.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DarkGreen
+                    )
 
-                if (entry.note.isNotBlank()) {
-                    Spacer(Modifier.height(3.dp))
+                    if (entry.note.isNotBlank()) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = entry.note,
+                            color = SecondaryText,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    Spacer(Modifier.height(6.dp))
 
                     Text(
-                        text = entry.note,
+                        text = SimpleDateFormat(
+                            "hh:mm a",
+                            Locale("bn", "BD")
+                        ).format(Date(entry.dateMillis)),
                         color = SecondaryText,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.width(8.dp))
 
                 Text(
-                    text = SimpleDateFormat(
-                        "hh:mm a",
-                        Locale("bn", "BD")
-                    ).format(Date(entry.dateMillis)),
-                    color = SecondaryText,
-                    style = MaterialTheme.typography.bodySmall
+                    text = (if (isIncome) "+" else "−") +
+                        Money.formatWithSymbol(
+                            entry.amountPoisha,
+                            Locale("bn", "BD")
+                        ),
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (isIncome) CashGreen else CashRed
                 )
             }
 
-            Spacer(Modifier.width(8.dp))
+            if (canEdit) {
+                Spacer(Modifier.height(10.dp))
 
-            Text(
-                text = (if (isIncome) "+" else "−") +
-                    Money.formatWithSymbol(
-                        entry.amountPoisha,
-                        Locale("bn", "BD")
-                    ),
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isIncome) CashGreen else CashRed
-            )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onEdit) {
+                        Text("সম্পাদনা", color = CashGreen)
+                    }
+
+                    TextButton(onClick = onDelete) {
+                        Text("মুছুন", color = CashRed)
+                    }
+                }
+            }
         }
     }
 }
