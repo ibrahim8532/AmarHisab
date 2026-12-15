@@ -28,14 +28,24 @@ class CashbookAdjustmentRepository(
         effectiveDate: Long,
         note: String = ""
     ): Long {
-        require(businessId > 0L) { "Invalid business" }
-        require(amountPoisha > 0L) { "Amount must be greater than zero" }
+        require(businessId > 0L) {
+            "Invalid business"
+        }
+        require(amountPoisha > 0L) {
+            "Amount must be greater than zero"
+        }
 
-        // Only one opening balance is allowed per business.
+        // A business can have only one active opening balance.
         if (type == CashbookAdjustmentType.OPENING_BALANCE) {
-            val existing = dao.observeAll(businessId)
-            // Duplicate protection is enforced by the UI/repository caller.
-            // Do not silently overwrite an existing opening balance.
+            val alreadyExists = dao.getAllIncludingDeleted(businessId)
+                .any {
+                    it.type == CashbookAdjustmentType.OPENING_BALANCE &&
+                    !it.isDeleted
+                }
+
+            require(!alreadyExists) {
+                "Opening balance already exists"
+            }
         }
 
         val now = System.currentTimeMillis()
@@ -53,10 +63,37 @@ class CashbookAdjustmentRepository(
         )
     }
 
+    suspend fun update(
+        businessId: Long,
+        adjustmentId: Long,
+        amountPoisha: Long,
+        effectiveDate: Long,
+        note: String
+    ): Boolean {
+        require(businessId > 0L)
+        require(adjustmentId > 0L)
+        require(amountPoisha > 0L)
+
+        val old = dao.getById(businessId, adjustmentId)
+            ?: return false
+
+        val updated = old.copy(
+            amountPoisha = amountPoisha,
+            effectiveDate = effectiveDate,
+            note = note.trim(),
+            updatedAt = System.currentTimeMillis()
+        )
+
+        return dao.update(updated) > 0
+    }
+
     suspend fun delete(
         businessId: Long,
         adjustmentId: Long
     ): Boolean {
+        require(businessId > 0L)
+        require(adjustmentId > 0L)
+
         return dao.softDelete(
             businessId = businessId,
             id = adjustmentId,
@@ -68,6 +105,9 @@ class CashbookAdjustmentRepository(
         businessId: Long,
         adjustmentId: Long
     ): Boolean {
+        require(businessId > 0L)
+        require(adjustmentId > 0L)
+
         return dao.restore(
             businessId = businessId,
             id = adjustmentId,
