@@ -247,17 +247,16 @@ private fun AmarHisabRoot(
                 onBack = { page = "dashboard" }
             )
 
-            else -> DashboardScreen(
-                viewModel = dashboardViewModel,
-                onAddSale = { page = "sale" },
-                onShowHistory = { page = "history" },
-                onShowCustomerDues = { page = "customerDues" },
-                onShowSupplierDues = { page = "supplierDues" },
-                onShowReports = { page = "reports" },
-                onShowCashbook = { page = "cashbook" },
-                onShowProducts = { page = "products" }
-            )
-        }
+            else -> ModernDashboardScreen(
+    viewModel = dashboardViewModel,
+    onAddSale = { page = "sale" },
+    onShowHistory = { page = "history" },
+    onShowCustomerDues = { page = "customerDues" },
+    onShowSupplierDues = { page = "supplierDues" },
+    onShowReports = { page = "reports" },
+    onShowCashbook = { page = "cashbook" },
+    onShowProducts = { page = "products" }
+)
     }
 }
 
