@@ -14,17 +14,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import com.amarhisab.app.screens.ReportScreen
-import com.amarhisab.app.viewmodels.ReportViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.amarhisab.app.data.database.SaleHistoryRow
 import com.amarhisab.app.data.models.PaymentMethod
 import com.amarhisab.app.data.repositories.DefaultProduct
-import com.amarhisab.app.data.database.SaleHistoryRow
 import com.amarhisab.app.screens.CustomerDueScreen
+import com.amarhisab.app.screens.ReportScreen
 import com.amarhisab.app.screens.SupplierDueScreen
 import com.amarhisab.app.viewmodels.CustomerDueViewModel
 import com.amarhisab.app.viewmodels.DashboardViewModel
 import com.amarhisab.app.viewmodels.DefaultNames
+import com.amarhisab.app.viewmodels.ReportViewModel
 import com.amarhisab.app.viewmodels.SaleFormViewModel
 import com.amarhisab.app.viewmodels.SaleHistoryViewModel
 import com.amarhisab.app.viewmodels.SupplierDueViewModel
@@ -41,8 +41,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var saleHistoryViewModel: SaleHistoryViewModel
     private lateinit var customerDueViewModel: CustomerDueViewModel
     private lateinit var supplierDueViewModel: SupplierDueViewModel
-
-private lateinit var reportViewModel: ReportViewModel
+    private lateinit var reportViewModel: ReportViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,12 +78,12 @@ private lateinit var reportViewModel: ReportViewModel
                         ) as T
 
                     modelClass.isAssignableFrom(CustomerDueViewModel::class.java) ->
-    CustomerDueViewModel(
-        container.appSettingsRepository,
-        container.customerRepository,
-        container.dueRepository,
-        container.paymentRepository
-    ) as T
+                        CustomerDueViewModel(
+                            container.appSettingsRepository,
+                            container.customerRepository,
+                            container.dueRepository,
+                            container.paymentRepository
+                        ) as T
 
                     modelClass.isAssignableFrom(SupplierDueViewModel::class.java) ->
                         SupplierDueViewModel(
@@ -93,11 +92,12 @@ private lateinit var reportViewModel: ReportViewModel
                             container.paymentRepository
                         ) as T
 
-modelClass.isAssignableFrom(ReportViewModel::class.java) ->
-    ReportViewModel(
-        container.appSettingsRepository,
-        container.transactionRepository
-    ) as T
+                    modelClass.isAssignableFrom(ReportViewModel::class.java) ->
+                        ReportViewModel(
+                            container.appSettingsRepository,
+                            container.transactionRepository
+                        ) as T
+
                     else -> throw IllegalArgumentException("Unknown ViewModel")
                 }
             }
@@ -118,8 +118,8 @@ modelClass.isAssignableFrom(ReportViewModel::class.java) ->
         supplierDueViewModel =
             ViewModelProvider(this, factory)[SupplierDueViewModel::class.java]
 
-reportViewModel =
-    ViewModelProvider(this, factory)[ReportViewModel::class.java]
+        reportViewModel =
+            ViewModelProvider(this, factory)[ReportViewModel::class.java]
 
         setContent {
             MaterialTheme {
@@ -128,7 +128,8 @@ reportViewModel =
                     saleFormViewModel,
                     saleHistoryViewModel,
                     customerDueViewModel,
-                    supplierDueViewModel
+                    supplierDueViewModel,
+                    reportViewModel
                 )
             }
         }
@@ -138,12 +139,11 @@ reportViewModel =
 @Composable
 private fun AmarHisabRoot(
     dashboardViewModel: DashboardViewModel,
-    saleFormViewModel: 
-SaleFormViewModel,
+    saleFormViewModel: SaleFormViewModel,
     saleHistoryViewModel: SaleHistoryViewModel,
     customerDueViewModel: CustomerDueViewModel,
-    supplierDueViewModel: SupplierDueViewModel
-reportViewModel: ReportViewModel
+    supplierDueViewModel: SupplierDueViewModel,
+    reportViewModel: ReportViewModel
 ) {
     var page by rememberSaveable {
         mutableStateOf("dashboard")
@@ -171,17 +171,18 @@ reportViewModel: ReportViewModel
                 onBack = { page = "dashboard" }
             )
 
-"reports" -> ReportScreen(
-    viewModel = reportViewModel,
-    onBack = { page = "dashboard" }
-)
+            "reports" -> ReportScreen(
+                viewModel = reportViewModel,
+                onBack = { page = "dashboard" }
+            )
 
             else -> DashboardScreen(
                 viewModel = dashboardViewModel,
                 onAddSale = { page = "sale" },
                 onShowHistory = { page = "history" },
                 onShowCustomerDues = { page = "customerDues" },
-                onShowSupplierDues = { page = "supplierDues" }
+                onShowSupplierDues = { page = "supplierDues" },
+                onShowReports = { page = "reports" }
             )
         }
     }
@@ -193,7 +194,7 @@ private fun DashboardScreen(
     onAddSale: () -> Unit,
     onShowHistory: () -> Unit,
     onShowCustomerDues: () -> Unit,
-    onShowSupplierDues: () -> Unit, 
+    onShowSupplierDues: () -> Unit,
     onShowReports: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -351,9 +352,14 @@ private fun DashboardScreen(
                 Text("সাপ্লাইয়ারের দেনা ও পরিশোধ")
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-            Text("পরবর্তী ধাপে খরচ ও রিপোর্ট যুক্ত করা হবে।")
+            OutlinedButton(
+                onClick = onShowReports,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("দৈনিক ও মাসিক রিপোর্ট")
+            }
         }
 
         Spacer(Modifier.height(24.dp))
