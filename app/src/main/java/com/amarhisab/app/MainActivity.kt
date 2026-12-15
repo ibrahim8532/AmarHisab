@@ -24,9 +24,9 @@ import com.amarhisab.app.screens.CustomerDueScreen
 import com.amarhisab.app.screens.ProductScreen
 import com.amarhisab.app.screens.ReportScreen
 import com.amarhisab.app.screens.SupplierDueScreen
+import com.amarhisab.app.screens.ModernDashboardScreen
 import com.amarhisab.app.viewmodels.CashbookViewModel
 import com.amarhisab.app.viewmodels.CustomerDueViewModel
-import com.amarhisab.app.screens.ModernDashboardScreen
 import com.amarhisab.app.viewmodels.DashboardViewModel
 import com.amarhisab.app.viewmodels.DefaultNames
 import com.amarhisab.app.viewmodels.ProductViewModel
@@ -37,29 +37,26 @@ import com.amarhisab.app.viewmodels.SupplierDueViewModel
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 private val AmarHisabColorScheme = lightColorScheme(
     primary = Color(0xFF1B8A4B),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFD9F2E3),
     onPrimaryContainer = Color(0xFF063D20),
-
     secondary = Color(0xFF0F5C32),
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFE2F3E8),
     onSecondaryContainer = Color(0xFF123D25),
-
     background = Color(0xFFF7FBF8),
     onBackground = Color(0xFF17231B),
-
     surface = Color.White,
     onSurface = Color(0xFF17231B),
-
     surfaceVariant = Color(0xFFEAF3EC),
     onSurfaceVariant = Color(0xFF425348),
-
     outline = Color(0xFF718477),
     error = Color(0xFFBA1A1A),
     onError = Color.White
@@ -176,9 +173,7 @@ class MainActivity : AppCompatActivity() {
             ViewModelProvider(this, factory)[ProductViewModel::class.java]
 
         setContent {
-            MaterialTheme(
-                colorScheme = AmarHisabColorScheme
-            ) {
+            MaterialTheme(colorScheme = AmarHisabColorScheme) {
                 AmarHisabRoot(
                     dashboardViewModel = dashboardViewModel,
                     saleFormViewModel = saleFormViewModel,
@@ -211,7 +206,6 @@ private fun AmarHisabRoot(
 
     Surface(modifier = Modifier.fillMaxSize()) {
         when (page) {
-
             "sale" -> SaleEntryScreen(
                 viewModel = saleFormViewModel,
                 onBack = { page = "dashboard" }
@@ -248,17 +242,17 @@ private fun AmarHisabRoot(
             )
 
             else -> ModernDashboardScreen(
-    viewModel = dashboardViewModel,
-    onAddSale = { page = "sale" },
-    onShowHistory = { page = "history" },
-    onShowCustomerDues = { page = "customerDues" },
-    onShowSupplierDues = { page = "supplierDues" },
-    onShowReports = { page = "reports" },
-    onShowCashbook = { page = "cashbook" },
-    onShowProducts = { page = "products" }
-)
+                viewModel = dashboardViewModel,
+                onAddSale = { page = "sale" },
+                onShowHistory = { page = "history" },
+                onShowCustomerDues = { page = "customerDues" },
+                onShowSupplierDues = { page = "supplierDues" },
+                onShowReports = { page = "reports" },
+                onShowCashbook = { page = "cashbook" },
+                onShowProducts = { page = "products" }
+            )
+        }
     }
-}
 }
 
 @Composable
@@ -284,11 +278,7 @@ private fun DashboardScreen(
             .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
-        Text(
-            "আমার হিসাব",
-            style = MaterialTheme.typography.headlineLarge
-        )
-
+        Text("আমার হিসাব", style = MaterialTheme.typography.headlineLarge)
         Text("আপনার ব্যবসার হিসাব এক জায়গায়")
 
         Spacer(Modifier.height(22.dp))
@@ -296,7 +286,6 @@ private fun DashboardScreen(
         if (state.isLoading) {
             Text("হিসাব লোড হচ্ছে...")
         } else if (!state.hasBusiness) {
-
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp)) {
                     Text(
@@ -365,12 +354,7 @@ private fun DashboardScreen(
             )
 
             Spacer(Modifier.height(16.dp))
-
-            Text(
-                "হিসাবের সারাংশ",
-                style = MaterialTheme.typography.headlineSmall
-            )
-
+            Text("হিসাবের সারাংশ", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(10.dp))
 
             SummaryCard("মোট আয়", formatTaka(state.totalIncomePoisha))
@@ -379,18 +363,11 @@ private fun DashboardScreen(
 
             SummaryCard(
                 "মোট বাকি ও ধার",
-                formatTaka(
-                    state.receivablesPoisha + state.payablesPoisha
-                )
+                formatTaka(state.receivablesPoisha + state.payablesPoisha)
             )
 
             Spacer(Modifier.height(22.dp))
-
-            Text(
-                "দ্রুত হিসাব",
-                style = MaterialTheme.typography.headlineSmall
-            )
-
+            Text("দ্রুত হিসাব", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(10.dp))
 
             Button(
@@ -510,10 +487,7 @@ private fun SaleEntryScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        Text(
-            "বিক্রি যোগ করুন",
-            style = MaterialTheme.typography.headlineMedium
-        )
+        Text("বিক্রি যোগ করুন", style = MaterialTheme.typography.headlineMedium)
 
         if (state.isLoading) {
             Text("পণ্য লোড হচ্ছে...")
@@ -521,7 +495,6 @@ private fun SaleEntryScreen(
             Text("আগে ব্যবসা তৈরি করুন।")
         } else {
             Spacer(Modifier.height(14.dp))
-
             Text("পণ্য নির্বাচন করুন")
 
             OutlinedButton(
@@ -580,7 +553,6 @@ private fun SaleEntryScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-
             Text("পেমেন্ট পদ্ধতি")
 
             OutlinedButton(
@@ -654,6 +626,23 @@ private fun SaleHistoryScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val selectedDateText = remember(state.selectedDateMillis) {
+        SimpleDateFormat(
+            "dd MMMM yyyy",
+            Locale("bn", "BD")
+        ).format(Date(state.selectedDateMillis))
+    }
+
+    val todayStart = remember {
+        Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
 
     Column(
         modifier = Modifier
@@ -668,11 +657,71 @@ private fun SaleHistoryScreen(
         Spacer(Modifier.height(16.dp))
 
         Text(
-            "আজকের বিক্রির তালিকা",
+            "বিক্রির ইতিহাস",
             style = MaterialTheme.typography.headlineMedium
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "নির্বাচিত তারিখ",
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    selectedDateText,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                Button(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("ক্যালেন্ডার থেকে তারিখ বাছাই করুন")
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = viewModel::showPreviousDay
+                    ) {
+                        Text("← আগের দিন")
+                    }
+
+                    OutlinedButton(
+                        onClick = viewModel::showToday
+                    ) {
+                        Text("আজ")
+                    }
+
+                    OutlinedButton(
+                        onClick = viewModel::showNextDay,
+                        enabled = state.selectedDateMillis < todayStart
+                    ) {
+                        Text("পরের দিন →")
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
 
         when {
             state.isLoading -> {
@@ -685,7 +734,7 @@ private fun SaleHistoryScreen(
             }
 
             !state.hasSales -> {
-                Text("আজ এখনো কোনো বিক্রির হিসাব নেই।")
+                Text("এই তারিখে কোনো বিক্রির হিসাব নেই।")
             }
 
             else -> {
@@ -699,6 +748,87 @@ private fun SaleHistoryScreen(
             }
         }
     }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis =
+                localDayToUtcDate(state.selectedDateMillis),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    return utcTimeMillis <= localDayToUtcDate(todayStart)
+                }
+            }
+        )
+
+        DatePickerDialog(
+            onDismissRequest = {
+                showDatePicker = false
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { selected ->
+                            viewModel.selectDate(
+                                utcDateToLocalDay(selected)
+                            )
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("নির্বাচন করুন")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("বাতিল")
+                }
+            }
+        ) {
+            DatePicker(
+                state = datePickerState,
+                title = {
+                    Text("তারিখ নির্বাচন করুন")
+                },
+                headline = {
+                    Text("বিক্রির তারিখ")
+                }
+            )
+        }
+    }
+}
+
+private fun localDayToUtcDate(millis: Long): Long {
+    val local = Calendar.getInstance().apply {
+        timeInMillis = millis
+    }
+
+    return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(
+            local.get(Calendar.YEAR),
+            local.get(Calendar.MONTH),
+            local.get(Calendar.DAY_OF_MONTH)
+        )
+    }.timeInMillis
+}
+
+private fun utcDateToLocalDay(millis: Long): Long {
+    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        timeInMillis = millis
+    }
+
+    return Calendar.getInstance().apply {
+        clear()
+        set(
+            utc.get(Calendar.YEAR),
+            utc.get(Calendar.MONTH),
+            utc.get(Calendar.DAY_OF_MONTH)
+        )
+    }.timeInMillis
 }
 
 @Composable
@@ -710,9 +840,7 @@ private fun SaleHistoryCard(
             .fillMaxWidth()
             .padding(vertical = 5.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 sale.productName,
                 style = MaterialTheme.typography.titleLarge
