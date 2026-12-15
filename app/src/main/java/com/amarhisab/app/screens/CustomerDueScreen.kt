@@ -4,11 +4,14 @@ package com.amarhisab.app.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.amarhisab.app.data.database.DueListItem
 import com.amarhisab.app.data.models.CustomerBalance
 import com.amarhisab.app.viewmodels.CustomerDueViewModel
 import java.math.BigDecimal
@@ -41,77 +44,101 @@ fun CustomerDueScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
     ) {
-        OutlinedButton(onClick = {
-            if (selectedCustomerId != null) {
-                selectedCustomerId = null
-            } else {
-                onBack()
-            }
-        }) {
-            Text("← ফিরে যান")
-        }
-
-        Spacer(Modifier.height(16.dp))
-
         if (selectedCustomer == null) {
-            Text(
-                "কাস্টমার তালিকা",
-                style = MaterialTheme.typography.headlineMedium
-            )
+            CustomerListHeader(onBack)
 
-            Spacer(Modifier.height(14.dp))
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                Spacer(Modifier.height(18.dp))
 
-            when {
-                state.isLoading -> {
-                    CircularProgressIndicator()
-                    Text("কাস্টমারের হিসাব লোড হচ্ছে...")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ListSummaryCard(
+                        title = "মোট কাস্টমার",
+                        value = state.customers.size.toString(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    ListSummaryCard(
+                        title = "মোট পাওনা",
+                        value = formatTaka(state.totalOutstandingPoisha),
+                        modifier = Modifier.weight(1f),
+                        highlight = true
+                    )
                 }
 
-                state.businessId == null -> {
-                    Text("আগে একটি ব্যবসা তৈরি করুন।")
+                Spacer(Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("নাম বা মোবাইল দিয়ে খুঁজুন") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp)
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                Button(
+                    onClick = { showCustomerDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text(
+                        "+ নতুন কাস্টমার যোগ করুন",
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
 
-                else -> {
-                    SummaryCard(
-                        "মোট কাস্টমার",
-                        state.customers.size.toString()
+                Spacer(Modifier.height(20.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "সব কাস্টমার",
+                        style = MaterialTheme.typography.titleLarge
                     )
-                    SummaryCard(
-                        "মোট পাওনা",
-                        formatTaka(state.totalOutstandingPoisha)
+                    Text(
+                        "${filteredCustomers.size} জন",
+                        color = MaterialTheme.colorScheme.primary
                     )
+                }
 
-                    Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
 
-                    OutlinedTextField(
-                        value = searchText,
-                        onValueChange = { searchText = it },
-                        label = { Text("নাম বা মোবাইল দিয়ে খুঁজুন") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-
-                    Spacer(Modifier.height(10.dp))
-
-                    Button(
-                        onClick = { showCustomerDialog = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("+ নতুন কাস্টমার যোগ করুন")
+                when {
+                    state.isLoading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(35.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
                     }
 
-                    Spacer(Modifier.height(16.dp))
+                    state.businessId == null -> {
+                        EmptyCustomerMessage("আগে একটি ব্যবসা তৈরি করুন।")
+                    }
 
-                    if (filteredCustomers.isEmpty()) {
-                        Text(
+                    filteredCustomers.isEmpty() -> {
+                        EmptyCustomerMessage(
                             if (state.customers.isEmpty())
                                 "এখনো কোনো কাস্টমার যোগ করা হয়নি।"
                             else
-                                "কোনো কাস্টমার পাওয়া যায়নি।"
+                                "এই নামে কোনো কাস্টমার পাওয়া যায়নি।"
                         )
-                    } else {
+                    }
+
+                    else -> {
                         filteredCustomers.forEach { customer ->
                             CustomerListCard(
                                 customer = customer,
@@ -122,38 +149,126 @@ fun CustomerDueScreen(
                         }
                     }
                 }
+
+                Spacer(Modifier.height(20.dp))
             }
         } else {
-            CustomerDetailsContent(
+            CustomerDetailsHeader(
                 customer = selectedCustomer,
-                dues = state.dues.filter {
-                    it.due.customerId == selectedCustomer.customerId
-                },
-                onAddDue = {
-                    selectedForDue = selectedCustomer
-                    showDueDialog = true
-                },
-                onReceive = { dueId ->
-                    paymentDueId = dueId
-                }
+                onBack = { selectedCustomerId = null }
             )
+
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DetailSummaryCard(
+                        "মোট বাকি",
+                        formatTaka(selectedCustomer.totalDuePoisha),
+                        Modifier.weight(1f)
+                    )
+                    DetailSummaryCard(
+                        "মোট জমা",
+                        formatTaka(selectedCustomer.totalReceivedPoisha),
+                        Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                OutstandingSummaryCard(
+                    selectedCustomer.outstandingPoisha
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            selectedForDue = selectedCustomer
+                            showDueDialog = true
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text("+ নতুন বাকি")
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            val due = state.dues.firstOrNull {
+                                it.due.customerId == selectedCustomer.customerId &&
+                                    it.outstandingPoisha > 0
+                            }
+                            due?.let { paymentDueId = it.due.id }
+                        },
+                        enabled = state.dues.any {
+                            it.due.customerId == selectedCustomer.customerId &&
+                                it.outstandingPoisha > 0
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text("টাকা আদায়")
+                    }
+                }
+
+                Spacer(Modifier.height(22.dp))
+
+                Text(
+                    "লেনদেনের ইতিহাস",
+                    style = MaterialTheme.typography.titleLarge
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                val customerDues = state.dues.filter {
+                    it.due.customerId == selectedCustomer.customerId
+                }
+
+                if (customerDues.isEmpty()) {
+                    EmptyCustomerMessage(
+                        "এই কাস্টমারের কোনো বাকি লেনদেন নেই।"
+                    )
+                } else {
+                    customerDues.forEach { item ->
+                        CustomerDueHistoryCard(
+                            item = item,
+                            onReceive = {
+                                paymentDueId = item.due.id
+                            }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(18.dp))
+            }
         }
 
         if (state.isSaving) {
-            Spacer(Modifier.height(12.dp))
             LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
         state.message?.let { message ->
-            Spacer(Modifier.height(12.dp))
-            Text(
-                message,
-                color = MaterialTheme.colorScheme.primary
-            )
-            TextButton(onClick = viewModel::clearMessage) {
-                Text("ঠিক আছে")
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    message,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                TextButton(onClick = viewModel::clearMessage) {
+                    Text("ঠিক আছে")
+                }
             }
         }
     }
@@ -196,6 +311,115 @@ fun CustomerDueScreen(
 }
 
 @Composable
+private fun CustomerListHeader(onBack: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            OutlinedButton(
+                onClick = onBack,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Text("← ফিরে যান")
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Text(
+                "কাস্টমার ম্যানেজমেন্ট",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+
+            Text(
+                "আপনার সব কাস্টমারের হিসাব এক জায়গায়",
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CustomerDetailsHeader(
+    customer: CustomerBalance,
+    onBack: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            OutlinedButton(
+                onClick = onBack,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Text("← কাস্টমার তালিকায় ফিরুন")
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Text(
+                customer.name,
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+
+            if (customer.phone.isNotBlank()) {
+                Text(
+                    "☎ ${customer.phone}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            Text(
+                "কাস্টমার হিসাব",
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListSummaryCard(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    highlight: Boolean = false
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (highlight)
+                MaterialTheme.colorScheme.errorContainer
+            else
+                MaterialTheme.colorScheme.primaryContainer
+        )
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                value,
+                style = MaterialTheme.typography.titleLarge,
+                color = if (highlight)
+                    MaterialTheme.colorScheme.error
+                else
+                    MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+    }
+}
+
+@Composable
 private fun CustomerListCard(
     customer: CustomerBalance,
     onClick: () -> Unit
@@ -204,125 +428,226 @@ private fun CustomerListCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp)
-            .clickable(onClick = onClick)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text(
-                customer.name,
-                style = MaterialTheme.typography.titleLarge
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        customer.name.take(1),
+                        modifier = Modifier.padding(
+                            horizontal = 15.dp,
+                            vertical = 9.dp
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
 
-            if (customer.phone.isNotBlank()) {
-                Text("মোবাইল: ${customer.phone}")
+                Spacer(Modifier.width(12.dp))
+
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        customer.name,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    if (customer.phone.isNotBlank()) {
+                        Text(
+                            customer.phone,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Text(
+                    "দেখুন →",
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
 
-            Spacer(Modifier.height(8.dp))
-
-            Text("মোট বাকি: ${formatTaka(customer.totalDuePoisha)}")
-            Text("জমা: ${formatTaka(customer.totalReceivedPoisha)}")
-
-            Text(
-                "বর্তমান পাওনা: ${formatTaka(customer.outstandingPoisha)}",
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.titleMedium
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
             )
 
-            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        "মোট বাকি",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(formatTaka(customer.totalDuePoisha))
+                }
 
+                Column {
+                    Text(
+                        "মোট জমা",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(formatTaka(customer.totalReceivedPoisha))
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "বর্তমান পাওনা",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        formatTaka(customer.outstandingPoisha),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailSummaryCard(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
             Text(
-                "বিস্তারিত দেখতে চাপ দিন →",
-                color = MaterialTheme.colorScheme.primary
+                value,
+                style = MaterialTheme.typography.titleMedium
             )
         }
     }
 }
 
 @Composable
-private fun CustomerDetailsContent(
-    customer: CustomerBalance,
-    dues: List<com.amarhisab.app.data.database.DueListItem>,
-    onAddDue: () -> Unit,
-    onReceive: (Long) -> Unit
-) {
-    Text(
-        customer.name,
-        style = MaterialTheme.typography.headlineMedium
-    )
-
-    if (customer.phone.isNotBlank()) {
-        Text("মোবাইল: ${customer.phone}")
-    }
-
-    Spacer(Modifier.height(16.dp))
-
-    SummaryCard("মোট বাকি", formatTaka(customer.totalDuePoisha))
-    SummaryCard("মোট জমা", formatTaka(customer.totalReceivedPoisha))
-    SummaryCard("বর্তমান পাওনা", formatTaka(customer.outstandingPoisha))
-
-    Spacer(Modifier.height(14.dp))
-
-    Button(
-        onClick = onAddDue,
-        modifier = Modifier.fillMaxWidth()
+private fun OutstandingSummaryCard(amount: Long) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer
+        )
     ) {
-        Text("+ নতুন বাকি যোগ করুন")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "বর্তমান পাওনা",
+                color = MaterialTheme.colorScheme.error
+            )
+            Text(
+                formatTaka(amount),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
     }
+}
 
-    Spacer(Modifier.height(18.dp))
+@Composable
+private fun CustomerDueHistoryCard(
+    item: DueListItem,
+    onReceive: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                "বাকির পরিমাণ: ${formatTaka(item.due.principalPoisha)}",
+                style = MaterialTheme.typography.titleMedium
+            )
 
-    Text(
-        "বাকি লেনদেনের ইতিহাস",
-        style = MaterialTheme.typography.titleLarge
-    )
+            Spacer(Modifier.height(6.dp))
 
-    Spacer(Modifier.height(8.dp))
+            Text("জমা: ${formatTaka(item.due.paidPoisha)}")
 
-    if (dues.isEmpty()) {
-        Text("এই কাস্টমারের কোনো বাকি লেনদেন নেই।")
-    } else {
-        dues.forEach { item ->
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 5.dp)
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        "বাকির পরিমাণ: ${formatTaka(item.due.principalPoisha)}",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text("জমা: ${formatTaka(item.due.paidPoisha)}")
-                    Text(
-                        "বাকি আছে: ${formatTaka(item.outstandingPoisha)}",
-                        color = MaterialTheme.colorScheme.error
-                    )
+            Text(
+                "বাকি আছে: ${formatTaka(item.outstandingPoisha)}",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.titleMedium
+            )
 
-                    if (item.due.note.isNotBlank()) {
-                        Text("বিবরণ: ${item.due.note}")
-                    }
+            if (item.due.note.isNotBlank()) {
+                Text("বিবরণ: ${item.due.note}")
+            }
 
-                    Text(
-                        "তারিখ: ${formatDate(item.due.issueDate)}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+            Spacer(Modifier.height(6.dp))
 
-                    if (item.outstandingPoisha > 0) {
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { onReceive(item.due.id) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("টাকা আদায় করুন")
-                        }
-                    } else {
-                        Text(
-                            "সম্পূর্ণ পরিশোধ হয়েছে",
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+            Text(
+                "তারিখ: ${formatDate(item.due.issueDate)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (item.outstandingPoisha > 0) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onReceive,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("টাকা আদায় করুন")
                 }
+            } else {
+                Text(
+                    "✓ সম্পূর্ণ পরিশোধ হয়েছে",
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyCustomerMessage(message: String) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+    ) {
+        Text(
+            message,
+            modifier = Modifier.padding(20.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -497,31 +822,6 @@ private fun PaymentDialog(
             }
         }
     )
-}
-
-@Composable
-private fun SummaryCard(
-    title: String,
-    amount: String
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(title)
-            Text(
-                amount,
-                style = MaterialTheme.typography.titleMedium
-            )
-        }
-    }
 }
 
 private fun formatTaka(poisha: Long): String {
