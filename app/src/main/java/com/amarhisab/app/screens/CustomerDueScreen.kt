@@ -398,40 +398,66 @@ fun CustomerDueScreen(
 }
 
 
-                    2 -> {
-                        DetailInformationCard(
-                            "কাস্টমারের নাম",
-                            selectedCustomerInfo?.name ?: selectedCustomer.name
-                        )
-                        DetailInformationCard(
-                            "মোবাইল নম্বর",
-                            selectedCustomerInfo?.phone
-                                ?.takeIf { it.isNotBlank() }
-                                ?: "নম্বর দেওয়া হয়নি"
-                        )
-                        DetailInformationCard(
-                            "ঠিকানা",
-                            selectedCustomerInfo?.address
-                                ?.takeIf { it.isNotBlank() }
-                                ?: "ঠিকানা দেওয়া হয়নি"
-                        )
-                        DetailInformationCard(
-                            "অতিরিক্ত তথ্য",
-                            selectedCustomerInfo?.notes
-                                ?.takeIf { it.isNotBlank() }
-                                ?: "কোনো অতিরিক্ত তথ্য নেই"
-                        )
+                    
+2 -> {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            "কাস্টমারের ব্যক্তিগত তথ্য",
+            style = MaterialTheme.typography.titleLarge
+        )
 
-                        OutlinedButton(
-                            onClick = {
-                                showEditCustomerDialog = true
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("✎ কাস্টমারের তথ্য সম্পাদনা")
-                        }
-                    }
-                }
+        CustomerInfoItem(
+            icon = "♙",
+            title = "কাস্টমারের নাম",
+            value = selectedCustomerInfo?.name
+                ?.takeIf { it.isNotBlank() }
+                ?: selectedCustomer.name
+        )
+
+        CustomerInfoItem(
+            icon = "☎",
+            title = "মোবাইল নম্বর",
+            value = selectedCustomerInfo?.phone
+                ?.takeIf { it.isNotBlank() }
+                ?: "নম্বর দেওয়া হয়নি"
+        )
+
+        CustomerInfoItem(
+            icon = "⌖",
+            title = "ঠিকানা",
+            value = selectedCustomerInfo?.address
+                ?.takeIf { it.isNotBlank() }
+                ?: "ঠিকানা দেওয়া হয়নি"
+        )
+
+        CustomerInfoItem(
+            icon = "☷",
+            title = "অতিরিক্ত তথ্য",
+            value = selectedCustomerInfo?.notes
+                ?.takeIf { it.isNotBlank() }
+                ?: "কোনো অতিরিক্ত তথ্য নেই"
+        )
+
+        Button(
+            onClick = {
+                showEditCustomerDialog = true
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Text(
+                "✎  কাস্টমারের তথ্য সম্পাদনা",
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+    }
+}
+
 
                 Spacer(Modifier.height(18.dp))
             }
