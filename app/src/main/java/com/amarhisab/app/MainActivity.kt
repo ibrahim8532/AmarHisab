@@ -259,6 +259,7 @@ private fun AmarHisabRoot(
 )
     }
 }
+}
 
 @Composable
 private fun DashboardScreen(
