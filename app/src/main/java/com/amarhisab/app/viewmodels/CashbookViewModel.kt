@@ -3,8 +3,10 @@ package com.amarhisab.app.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.amarhisab.app.data.models.CashbookAdjustmentType
 import com.amarhisab.app.data.models.CashbookUiState
 import com.amarhisab.app.data.repositories.AppSettingsRepository
+import com.amarhisab.app.data.repositories.CashbookAdjustmentRepository
 import com.amarhisab.app.data.repositories.CashbookRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,25 +16,28 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CashbookViewModel(
     appSettingsRepository: AppSettingsRepository,
-    private val cashbookRepository: CashbookRepository
+    private val cashbookRepository: CashbookRepository,
+    private val adjustmentRepository: CashbookAdjustmentRepository
 ) : ViewModel() {
 
-    private val selectedDate = MutableStateFlow(
-        System.currentTimeMillis()
-    )
+    private val selectedDate =
+        MutableStateFlow(System.currentTimeMillis())
+
+    private val activeBusinessId = MutableStateFlow<Long?>(null)
 
     val uiState: StateFlow<CashbookUiState> =
         combine(
             appSettingsRepository.observeActiveBusiness(),
             selectedDate
         ) { business, date ->
+            activeBusinessId.value = business?.id
             business to date
         }.flatMapLatest { (business, date) ->
-
             if (business == null) {
                 flowOf(
                     CashbookUiState(
@@ -51,6 +56,54 @@ class CashbookViewModel(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = CashbookUiState()
         )
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message
+
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving
+
+    fun addAdjustment(
+        type: CashbookAdjustmentType,
+        amountPoisha: Long,
+        note: String
+    ) {
+        val businessId = activeBusinessId.value
+
+        if (businessId == null || amountPoisha <= 0L) {
+            _message.value = "ব্যবসা বা টাকার পরিমাণ সঠিক নয়।"
+            return
+        }
+
+        viewModelScope.launch {
+            _isSaving.value = true
+            try {
+                adjustmentRepository.add(
+                    businessId = businessId,
+                    type = type,
+                    amountPoisha = amountPoisha,
+                    effectiveDate = selectedDate.value,
+                    note = note
+                )
+                _message.value = "হিসাব সংরক্ষণ হয়েছে।"
+            } catch (e: IllegalArgumentException) {
+                _message.value =
+                    if (type == CashbookAdjustmentType.OPENING_BALANCE) {
+                        "প্রাথমিক নগদ ব্যালেন্স আগে যোগ করা হয়েছে।"
+                    } else {
+                        "টাকার পরিমাণ সঠিক নয়।"
+                    }
+            } catch (e: Exception) {
+                _message.value = "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
+            } finally {
+                _isSaving.value = false
+            }
+        }
+    }
+
+    fun clearMessage() {
+        _message.value = null
+    }
 
     fun selectDate(dateMillis: Long) {
         selectedDate.value = dateMillis
@@ -73,7 +126,6 @@ class CashbookViewModel(
             timeInMillis = selectedDate.value
             add(java.util.Calendar.DAY_OF_MONTH, 1)
         }
-
         if (calendar.timeInMillis <= System.currentTimeMillis()) {
             selectedDate.value = calendar.timeInMillis
         }
