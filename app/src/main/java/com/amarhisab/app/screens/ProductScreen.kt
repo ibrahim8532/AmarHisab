@@ -40,6 +40,17 @@ fun ProductScreen(
     var nameText by remember { mutableStateOf("") }
     var priceText by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf<String?>(null) }
+    var searchText by remember { mutableStateOf("") }
+
+    val filteredProducts = remember(state.products, searchText) {
+        if (searchText.isBlank()) {
+            state.products
+        } else {
+            state.products.filter {
+                it.name.contains(searchText.trim(), ignoreCase = true)
+            }
+        }
+    }
 
     fun openAddDialog() {
         editingProduct = null
@@ -167,7 +178,7 @@ fun ProductScreen(
 
             else -> {
                 Text(
-                    text = "পণ্যের তালিকা (${state.products.size})",
+                    text = "পণ্যের তালিকা (${filteredProducts.size}/${state.products.size})",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = ProductDarkGreen
@@ -175,26 +186,85 @@ fun ProductScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp)
-                ) {
-                    items(
-                        items = state.products,
-                        key = { it.id }
-                    ) { product ->
-                        ProductCard(
-                            product = product,
-                            onEdit = {
-                                openEditDialog(product)
-                            },
-                            onDelete = {
-                                deletingProduct = product
+                OutlinedTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = {
+                        Text("পণ্যের নাম লিখে খুঁজুন...")
+                    },
+                    leadingIcon = {
+                        Text("🔍")
+                    },
+                    trailingIcon = {
+                        if (searchText.isNotEmpty()) {
+                            TextButton(
+                                onClick = { searchText = "" }
+                            ) {
+                                Text(
+                                    "মুছুন",
+                                    color = ProductGreen
+                                )
                             }
-                        )
+                        }
+                    },
+                    shape = RoundedCornerShape(13.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ProductGreen,
+                        unfocusedBorderColor = ProductLightGreen,
+                        focusedLabelColor = ProductGreen
+                    )
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                if (filteredProducts.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                "কোনো পণ্য পাওয়া যায়নি।",
+                                color = ProductGray,
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Spacer(Modifier.height(8.dp))
+
+                            Text(
+                                "অন্য নাম দিয়ে খুঁজে দেখুন।",
+                                color = ProductGray
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp)
+                    ) {
+                        items(
+                            items = filteredProducts,
+                            key = { it.id }
+                        ) { product ->
+                            ProductCard(
+                                product = product,
+                                onEdit = {
+                                    openEditDialog(product)
+                                },
+                                onDelete = {
+                                    deletingProduct = product
+                                }
+                            )
+                        }
                     }
                 }
             }
