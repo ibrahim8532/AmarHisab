@@ -101,6 +101,70 @@ class CashbookViewModel(
         }
     }
 
+    fun updateAdjustment(
+        adjustmentId: Long,
+        amountPoisha: Long,
+        effectiveDate: Long,
+        note: String
+    ) {
+        val businessId = activeBusinessId.value
+
+        if (businessId == null || adjustmentId <= 0L || amountPoisha <= 0L) {
+            _message.value = "তথ্য সঠিক নয়।"
+            return
+        }
+
+        viewModelScope.launch {
+            _isSaving.value = true
+            try {
+                val updated = adjustmentRepository.update(
+                    businessId = businessId,
+                    adjustmentId = adjustmentId,
+                    amountPoisha = amountPoisha,
+                    effectiveDate = effectiveDate,
+                    note = note
+                )
+                _message.value = if (updated) {
+                    "হিসাব সংশোধন হয়েছে।"
+                } else {
+                    "এন্ট্রিটি পাওয়া যায়নি।"
+                }
+            } catch (e: Exception) {
+                _message.value = "সংশোধন করা যায়নি। আবার চেষ্টা করুন।"
+            } finally {
+                _isSaving.value = false
+            }
+        }
+    }
+
+    fun deleteAdjustment(adjustmentId: Long) {
+        val businessId = activeBusinessId.value
+
+        if (businessId == null || adjustmentId <= 0L) {
+            _message.value = "এন্ট্রিটি সঠিক নয়।"
+            return
+        }
+
+        viewModelScope.launch {
+            _isSaving.value = true
+            try {
+                val deleted = adjustmentRepository.delete(
+                    businessId = businessId,
+                    adjustmentId = adjustmentId
+                )
+                _message.value = if (deleted) {
+                    "এন্ট্রি মুছে ফেলা হয়েছে।"
+                } else {
+                    "এন্ট্রিটি পাওয়া যায়নি।"
+                }
+            } catch (e: Exception) {
+                _message.value = "মুছে ফেলা যায়নি। আবার চেষ্টা করুন।"
+            } finally {
+                _isSaving.value = false
+            }
+        }
+    }
+
     fun clearMessage() {
         _message.value = null
     }
