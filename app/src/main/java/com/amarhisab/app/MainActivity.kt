@@ -620,6 +620,7 @@ private fun SaleEntryScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SaleHistoryScreen(
     viewModel: SaleHistoryViewModel,
