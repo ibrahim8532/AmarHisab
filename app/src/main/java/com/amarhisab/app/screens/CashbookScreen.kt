@@ -100,6 +100,115 @@ fun CashbookScreen(
             onNext = viewModel::showNextDay
         )
 
+Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Button(
+        onClick = {
+            adjustmentType = CashbookAdjustmentType.OPENING_BALANCE
+            amountText = ""
+            noteText = ""
+            showAdjustmentDialog = true
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text("প্রাথমিক নগদ ব্যালেন্স যোগ করুন")
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(
+            onClick = {
+                adjustmentType = CashbookAdjustmentType.OWNER_DEPOSIT
+                amountText = ""
+                noteText = ""
+                showAdjustmentDialog = true
+            },
+            modifier = Modifier.weight(1f)
+        ) {
+            Text("মালিকের জমা")
+        }
+
+        OutlinedButton(
+            onClick = {
+                adjustmentType = CashbookAdjustmentType.OWNER_WITHDRAWAL
+                amountText = ""
+                noteText = ""
+                showAdjustmentDialog = true
+            },
+            modifier = Modifier.weight(1f)
+        ) {
+            Text("মালিকের উত্তোলন")
+        }
+    }
+}
+
+if (showAdjustmentDialog) {
+    AlertDialog(
+        onDismissRequest = {
+            if (!isSaving) showAdjustmentDialog = false
+        },
+        title = {
+            Text(
+                when (adjustmentType) {
+                    CashbookAdjustmentType.OPENING_BALANCE ->
+                        "প্রাথমিক নগদ ব্যালেন্স"
+                    CashbookAdjustmentType.OWNER_DEPOSIT ->
+                        "মালিকের জমা"
+                    CashbookAdjustmentType.OWNER_WITHDRAWAL ->
+                        "মালিকের উত্তোলন"
+                }
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    label = { Text("টাকার পরিমাণ (৳)") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = noteText,
+                    onValueChange = { noteText = it },
+                    label = { Text("নোট (ঐচ্ছিক)") },
+                    singleLine = true
+                )
+                message?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !isSaving,
+                onClick = {
+                    val amount = Money.parse(amountText)
+                    if (amount == null || amount <= 0L) {
+                        viewModel.clearMessage()
+                    } else {
+                        viewModel.addAdjustment(
+                            adjustmentType,
+                            amount,
+                            noteText
+                        )
+                        showAdjustmentDialog = false
+                    }
+                }
+            ) {
+                Text(if (isSaving) "সংরক্ষণ হচ্ছে..." else "সংরক্ষণ")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    showAdjustmentDialog = false
+                    viewModel.clearMessage()
+                }
+            ) {
+                Text("বাতিল")
+            }
+        }
+    )
+}
+
         Spacer(Modifier.height(22.dp))
 
         when {
