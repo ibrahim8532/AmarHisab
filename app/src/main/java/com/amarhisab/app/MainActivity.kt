@@ -26,6 +26,7 @@ import com.amarhisab.app.screens.ReportScreen
 import com.amarhisab.app.screens.SupplierDueScreen
 import com.amarhisab.app.viewmodels.CashbookViewModel
 import com.amarhisab.app.viewmodels.CustomerDueViewModel
+import com.amarhisab.app.screens.ModernDashboardScreen
 import com.amarhisab.app.viewmodels.DashboardViewModel
 import com.amarhisab.app.viewmodels.DefaultNames
 import com.amarhisab.app.viewmodels.ProductViewModel
