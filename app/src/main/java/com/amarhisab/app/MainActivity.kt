@@ -13,6 +13,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -553,7 +555,10 @@ private fun SaleEntryScreen(
                 onValueChange = viewModel::onQuantityChanged,
                 label = { Text("পরিমাণ (পিস)") },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal
+                )
             )
 
             Spacer(Modifier.height(10.dp))
@@ -563,7 +568,10 @@ private fun SaleEntryScreen(
                 onValueChange = viewModel::onUnitPriceChanged,
                 label = { Text("প্রতি পিসের দাম (৳)") },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal
+                )
             )
 
             Spacer(Modifier.height(14.dp))
