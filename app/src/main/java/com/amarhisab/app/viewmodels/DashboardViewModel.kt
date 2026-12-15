@@ -1,3 +1,4 @@
+
 package com.amarhisab.app.viewmodels
 
 import androidx.lifecycle.ViewModel
@@ -27,47 +28,37 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
-/**
- * Names of the default categories and products for a new business, already
- * translated. The screen builds this from string resources (the ViewModel has no
- * Context), then passes it to [DashboardViewModel.createBusiness].
- * Each default product carries its unit (every product is PIECE for now).
- */
 data class DefaultNames(
     val incomeCategories: List<String>,
     val expenseCategories: List<String>,
     val products: List<DefaultProduct>
 )
 
-/**
- * Everything the Dashboard shows. All money is Long poisha.
- * When [hasBusiness] is false the screen shows the "create your business" card.
- */
 data class DashboardUiState(
     val isLoading: Boolean = true,
     val businessId: Long? = null,
     val businessName: String? = null,
     val totalIncomePoisha: Long = 0L,
     val totalExpensePoisha: Long = 0L,
-    /** Total income minus total expenses (calculated with BigDecimal in Money). */
     val balancePoisha: Long = 0L,
     val receivablesPoisha: Long = 0L,
     val payablesPoisha: Long = 0L,
+
+    // Today's income, expense and profit
+    val todayIncomePoisha: Long = 0L,
+    val todayExpensePoisha: Long = 0L,
+    val todayProfitPoisha: Long = 0L,
+
     val isCreatingBusiness: Boolean = false,
-    /** String resource id of the error under the business-name field, or null. */
     val setupErrorRes: Int? = null,
-    /** String resource id of a one-time message (for a Snackbar), or null. */
     val messageRes: Int? = null
 ) {
     val hasBusiness: Boolean
         get() = businessId != null
 }
 
-/**
- * ViewModel of the Dashboard. It holds no Context. Database work happens inside the
- * repositories (on the IO dispatcher), never on the main thread.
- */
 class DashboardViewModel(
     private val appSettingsRepository: AppSettingsRepository,
     private val businessRepository: BusinessRepository,
@@ -80,6 +71,7 @@ class DashboardViewModel(
     private class DashboardData(
         val business: Business,
         val totals: TransactionTotals,
+        val todayTotals: TransactionTotals,
         val receivables: DueTotals,
         val payables: DueTotals
     )
@@ -93,9 +85,25 @@ class DashboardViewModel(
     private val creation = MutableStateFlow(CreationState())
 
     /**
-     * Follows the active business. When the active business changes, the totals
-     * switch to the new business automatically, so data never mixes.
+     * Calculates today's date range using the device's local timezone.
+     * End time is exclusive: start of tomorrow.
      */
+    private fun todayRange(): Triple<Long, Long, Long> {
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+
+        val startMillis = calendar.timeInMillis
+        val offsetMillis = calendar.timeZone.getOffset(startMillis).toLong()
+
+        calendar.add(Calendar.DAY_OF_MONTH, 1)
+        val endMillis = calendar.timeInMillis
+
+        return Triple(startMillis, endMillis, offsetMillis)
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private val dataFlow: Flow<DashboardData?> =
         appSettingsRepository.observeActiveBusiness()
@@ -103,12 +111,31 @@ class DashboardViewModel(
                 if (business == null) {
                     flowOf<DashboardData?>(null)
                 } else {
+                    val (startMillis, endMillis, _) = todayRange()
+
                     combine(
                         transactionRepository.observeAllTimeTotals(business.id),
-                        dueRepository.observeTotals(business.id, DueDirection.RECEIVABLE),
-                        dueRepository.observeTotals(business.id, DueDirection.PAYABLE)
-                    ) { totals, receivables, payables ->
-                        DashboardData(business, totals, receivables, payables)
+                        transactionRepository.observeTotals(
+                            business.id,
+                            startMillis,
+                            endMillis
+                        ),
+                        dueRepository.observeTotals(
+                            business.id,
+                            DueDirection.RECEIVABLE
+                        ),
+                        dueRepository.observeTotals(
+                            business.id,
+                            DueDirection.PAYABLE
+                        )
+                    ) { totals, todayTotals, receivables, payables ->
+                        DashboardData(
+                            business = business,
+                            totals = totals,
+                            todayTotals = todayTotals,
+                            receivables = receivables,
+                            payables = payables
+                        )
                     }
                 }
             }
@@ -119,11 +146,31 @@ class DashboardViewModel(
                 isLoading = false,
                 businessId = data?.business?.id,
                 businessName = data?.business?.name,
-                totalIncomePoisha = data?.totals?.totalIncomePoisha ?: 0L,
-                totalExpensePoisha = data?.totals?.totalExpensePoisha ?: 0L,
-                balancePoisha = data?.totals?.netPoisha ?: 0L,
-                receivablesPoisha = data?.receivables?.outstandingPoisha ?: 0L,
-                payablesPoisha = data?.payables?.outstandingPoisha ?: 0L,
+
+                totalIncomePoisha =
+                    data?.totals?.totalIncomePoisha ?: 0L,
+
+                totalExpensePoisha =
+                    data?.totals?.totalExpensePoisha ?: 0L,
+
+                balancePoisha =
+                    data?.totals?.netPoisha ?: 0L,
+
+                receivablesPoisha =
+                    data?.receivables?.outstandingPoisha ?: 0L,
+
+                payablesPoisha =
+                    data?.payables?.outstandingPoisha ?: 0L,
+
+                todayIncomePoisha =
+                    data?.todayTotals?.totalIncomePoisha ?: 0L,
+
+                todayExpensePoisha =
+                    data?.todayTotals?.totalExpensePoisha ?: 0L,
+
+                todayProfitPoisha =
+                    data?.todayTotals?.netPoisha ?: 0L,
+
                 isCreatingBusiness = create.isCreating,
                 setupErrorRes = create.setupErrorRes,
                 messageRes = create.messageRes
@@ -134,11 +181,6 @@ class DashboardViewModel(
             initialValue = DashboardUiState()
         )
 
-    /**
-     * Creates the first business (it becomes the active one automatically), then adds
-     * the default income and expense categories and the default products (each with
-     * its unit). A second tap while this is running is ignored.
-     */
     fun createBusiness(name: String, defaults: DefaultNames) {
         if (creation.value.isCreating) return
         creation.value = CreationState(isCreating = true)
@@ -146,36 +188,43 @@ class DashboardViewModel(
         viewModelScope.launch {
             when (val result = businessRepository.addBusiness(name = name)) {
                 is RepoResult.Failure -> {
-                    creation.value = CreationState(setupErrorRes = result.error.toMessageRes())
+                    creation.value = CreationState(
+                        setupErrorRes = result.error.toMessageRes()
+                    )
                 }
+
                 is RepoResult.Success -> {
                     val businessId = result.value
-                    val categories = categoryRepository.seedDefaultCategories(
-                        businessId,
-                        defaults.incomeCategories,
-                        defaults.expenseCategories
-                    )
-                    val products = productRepository.seedDefaultProductsWithUnit(
-                        businessId,
-                        defaults.products
-                    )
-                    // The business already exists, so a seeding problem is shown as a
-                    // message, not as an error on the name field.
+
+                    val categories =
+                        categoryRepository.seedDefaultCategories(
+                            businessId,
+                            defaults.incomeCategories,
+                            defaults.expenseCategories
+                        )
+
+                    val products =
+                        productRepository.seedDefaultProductsWithUnit(
+                            businessId,
+                            defaults.products
+                        )
+
                     val seedError: RepoError? =
                         (categories as? RepoResult.Failure)?.error
                             ?: (products as? RepoResult.Failure)?.error
-                    creation.value = CreationState(messageRes = seedError?.toMessageRes())
+
+                    creation.value = CreationState(
+                        messageRes = seedError?.toMessageRes()
+                    )
                 }
             }
         }
     }
 
-    /** Call when the user edits the business-name field, to remove the old error. */
     fun clearSetupError() {
         creation.update { it.copy(setupErrorRes = null) }
     }
 
-    /** Call after the one-time message has been shown. */
     fun messageShown() {
         creation.update { it.copy(messageRes = null) }
     }
