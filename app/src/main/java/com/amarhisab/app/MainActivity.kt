@@ -107,6 +107,13 @@ class MainActivity : AppCompatActivity() {
                             container.cashbookRepository
                         ) as T
 
+modelClass.isAssignableFrom(CashbookViewModel::class.java) ->
+    CashbookViewModel(
+        container.appSettingsRepository,
+        container.cashbookRepository,
+        container.cashbookAdjustmentRepository
+    ) as T
+
                     else -> throw IllegalArgumentException("Unknown ViewModel")
                 }
             }
