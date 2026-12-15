@@ -69,6 +69,7 @@ class CashbookRepository(
 
             // Cash income and expenses.
             transactions.forEach { transaction ->
+
                 if (transaction.paymentMethod != PaymentMethod.CASH) {
                     return@forEach
                 }
@@ -85,6 +86,7 @@ class CashbookRepository(
                     }
 
                 if (isToday) {
+
                     if (direction == CashDirection.IN) {
                         todayIn += transaction.amountPoisha
                     } else {
@@ -107,7 +109,9 @@ class CashbookRepository(
                             referenceId = transaction.id
                         )
                     )
+
                 } else if (transaction.transactionDate < startMillis) {
+
                     if (direction == CashDirection.IN) {
                         openingIn += transaction.amountPoisha
                     } else {
@@ -118,6 +122,7 @@ class CashbookRepository(
 
             // Cash received from customers and paid to suppliers.
             paymentItems.forEach { item: PaymentHistoryItem ->
+
                 val payment = item.payment
 
                 if (payment.isVoided ||
@@ -138,6 +143,7 @@ class CashbookRepository(
                     payment.paymentDate < endMillis
 
                 if (isToday) {
+
                     if (direction == CashDirection.IN) {
                         todayIn += payment.amountPoisha
                     } else {
@@ -162,7 +168,9 @@ class CashbookRepository(
                             referenceId = payment.id
                         )
                     )
+
                 } else if (payment.paymentDate < startMillis) {
+
                     if (direction == CashDirection.IN) {
                         openingIn += payment.amountPoisha
                     } else {
@@ -171,20 +179,24 @@ class CashbookRepository(
                 }
             }
 
-            // Opening cash and owner's cash movements.
+            // Opening balance and owner's cash movements.
             adjustments.forEach { adjustment ->
 
                 when (adjustment.type) {
+
                     CashbookAdjustmentType.OPENING_BALANCE -> {
-                        // Opening balance is the starting cash,
-                        // not today's income or profit.
+                        // Opening balance applies from its effective date.
                         openingIn += adjustment.amountPoisha
                     }
 
                     CashbookAdjustmentType.OWNER_DEPOSIT -> {
+
                         if (adjustment.effectiveDate < startMillis) {
+
                             openingIn += adjustment.amountPoisha
-                        } else {
+
+                        } else if (adjustment.effectiveDate < endMillis) {
+
                             todayIn += adjustment.amountPoisha
 
                             entries.add(
@@ -203,9 +215,13 @@ class CashbookRepository(
                     }
 
                     CashbookAdjustmentType.OWNER_WITHDRAWAL -> {
+
                         if (adjustment.effectiveDate < startMillis) {
+
                             openingOut += adjustment.amountPoisha
-                        } else {
+
+                        } else if (adjustment.effectiveDate < endMillis) {
+
                             todayOut += adjustment.amountPoisha
 
                             entries.add(
@@ -225,6 +241,32 @@ class CashbookRepository(
                 }
             }
 
+            // Calculate balance before and after every transaction.
+            var runningBalance = openingIn - openingOut
+
+            val entriesWithBalance = entries
+                .sortedWith(
+                    compareBy<CashbookEntry> { it.dateMillis }
+                        .thenBy { it.source.ordinal }
+                        .thenBy { it.referenceId }
+                )
+                .map { entry ->
+
+                    val before = runningBalance
+
+                    runningBalance =
+                        if (entry.direction == CashDirection.IN) {
+                            runningBalance + entry.amountPoisha
+                        } else {
+                            runningBalance - entry.amountPoisha
+                        }
+
+                    entry.copy(
+                        balanceBeforePoisha = before,
+                        balanceAfterPoisha = runningBalance
+                    )
+                }
+
             CashbookUiState(
                 isLoading = false,
                 businessId = businessId,
@@ -234,7 +276,9 @@ class CashbookRepository(
                     cashInPoisha = todayIn,
                     cashOutPoisha = todayOut
                 ),
-                entries = entries.sortedByDescending { it.dateMillis }
+                entries = entriesWithBalance.sortedByDescending {
+                    it.dateMillis
+                }
             )
         }
     }
