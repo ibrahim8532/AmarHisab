@@ -18,9 +18,11 @@ import androidx.lifecycle.ViewModelProvider
 import com.amarhisab.app.data.database.SaleHistoryRow
 import com.amarhisab.app.data.models.PaymentMethod
 import com.amarhisab.app.data.repositories.DefaultProduct
+import com.amarhisab.app.screens.CashbookScreen
 import com.amarhisab.app.screens.CustomerDueScreen
 import com.amarhisab.app.screens.ReportScreen
 import com.amarhisab.app.screens.SupplierDueScreen
+import com.amarhisab.app.viewmodels.CashbookViewModel
 import com.amarhisab.app.viewmodels.CustomerDueViewModel
 import com.amarhisab.app.viewmodels.DashboardViewModel
 import com.amarhisab.app.viewmodels.DefaultNames
@@ -42,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var customerDueViewModel: CustomerDueViewModel
     private lateinit var supplierDueViewModel: SupplierDueViewModel
     private lateinit var reportViewModel: ReportViewModel
+    private lateinit var cashbookViewModel: CashbookViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,6 +101,12 @@ class MainActivity : AppCompatActivity() {
                             container.transactionRepository
                         ) as T
 
+                    modelClass.isAssignableFrom(CashbookViewModel::class.java) ->
+                        CashbookViewModel(
+                            container.appSettingsRepository,
+                            container.cashbookRepository
+                        ) as T
+
                     else -> throw IllegalArgumentException("Unknown ViewModel")
                 }
             }
@@ -121,6 +130,9 @@ class MainActivity : AppCompatActivity() {
         reportViewModel =
             ViewModelProvider(this, factory)[ReportViewModel::class.java]
 
+        cashbookViewModel =
+            ViewModelProvider(this, factory)[CashbookViewModel::class.java]
+
         setContent {
             MaterialTheme {
                 AmarHisabRoot(
@@ -129,7 +141,8 @@ class MainActivity : AppCompatActivity() {
                     saleHistoryViewModel,
                     customerDueViewModel,
                     supplierDueViewModel,
-                    reportViewModel
+                    reportViewModel,
+                    cashbookViewModel
                 )
             }
         }
@@ -143,7 +156,8 @@ private fun AmarHisabRoot(
     saleHistoryViewModel: SaleHistoryViewModel,
     customerDueViewModel: CustomerDueViewModel,
     supplierDueViewModel: SupplierDueViewModel,
-    reportViewModel: ReportViewModel
+    reportViewModel: ReportViewModel,
+    cashbookViewModel: CashbookViewModel
 ) {
     var page by rememberSaveable {
         mutableStateOf("dashboard")
@@ -176,13 +190,19 @@ private fun AmarHisabRoot(
                 onBack = { page = "dashboard" }
             )
 
+            "cashbook" -> CashbookScreen(
+                viewModel = cashbookViewModel,
+                onBack = { page = "dashboard" }
+            )
+
             else -> DashboardScreen(
                 viewModel = dashboardViewModel,
                 onAddSale = { page = "sale" },
                 onShowHistory = { page = "history" },
                 onShowCustomerDues = { page = "customerDues" },
                 onShowSupplierDues = { page = "supplierDues" },
-                onShowReports = { page = "reports" }
+                onShowReports = { page = "reports" },
+                onShowCashbook = { page = "cashbook" }
             )
         }
     }
@@ -195,7 +215,8 @@ private fun DashboardScreen(
     onShowHistory: () -> Unit,
     onShowCustomerDues: () -> Unit,
     onShowSupplierDues: () -> Unit,
-    onShowReports: () -> Unit
+    onShowReports: () -> Unit,
+    onShowCashbook: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -323,6 +344,15 @@ private fun DashboardScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("বিক্রি যোগ করুন")
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedButton(
+                onClick = onShowCashbook,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("নগদ ক্যাশবুক")
             }
 
             Spacer(Modifier.height(10.dp))
