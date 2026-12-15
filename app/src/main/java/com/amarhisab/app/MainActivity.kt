@@ -1,7 +1,6 @@
 
 package com.amarhisab.app
-import com.amarhisab.app.screens.ProductScreen
-import com.amarhisab.app.viewmodels.ProductViewModel
+
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -21,12 +20,14 @@ import com.amarhisab.app.data.models.PaymentMethod
 import com.amarhisab.app.data.repositories.DefaultProduct
 import com.amarhisab.app.screens.CashbookScreen
 import com.amarhisab.app.screens.CustomerDueScreen
+import com.amarhisab.app.screens.ProductScreen
 import com.amarhisab.app.screens.ReportScreen
 import com.amarhisab.app.screens.SupplierDueScreen
 import com.amarhisab.app.viewmodels.CashbookViewModel
 import com.amarhisab.app.viewmodels.CustomerDueViewModel
 import com.amarhisab.app.viewmodels.DashboardViewModel
 import com.amarhisab.app.viewmodels.DefaultNames
+import com.amarhisab.app.viewmodels.ProductViewModel
 import com.amarhisab.app.viewmodels.ReportViewModel
 import com.amarhisab.app.viewmodels.SaleFormViewModel
 import com.amarhisab.app.viewmodels.SaleHistoryViewModel
@@ -39,8 +40,6 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
-private lateinit var productViewModel: ProductViewModel
-
     private lateinit var dashboardViewModel: DashboardViewModel
     private lateinit var saleFormViewModel: SaleFormViewModel
     private lateinit var saleHistoryViewModel: SaleHistoryViewModel
@@ -48,6 +47,7 @@ private lateinit var productViewModel: ProductViewModel
     private lateinit var supplierDueViewModel: SupplierDueViewModel
     private lateinit var reportViewModel: ReportViewModel
     private lateinit var cashbookViewModel: CashbookViewModel
+    private lateinit var productViewModel: ProductViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,9 +55,11 @@ private lateinit var productViewModel: ProductViewModel
         val container = (application as AmarHisabApp).container
 
         val factory = object : ViewModelProvider.Factory {
+
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 return when {
+
                     modelClass.isAssignableFrom(DashboardViewModel::class.java) ->
                         DashboardViewModel(
                             container.appSettingsRepository,
@@ -105,12 +107,17 @@ private lateinit var productViewModel: ProductViewModel
                         ) as T
 
                     modelClass.isAssignableFrom(CashbookViewModel::class.java) ->
-    CashbookViewModel(
-        container.appSettingsRepository,
-        container.cashbookRepository,
-        container.cashbookAdjustmentRepository
-    ) as T
-    
+                        CashbookViewModel(
+                            container.appSettingsRepository,
+                            container.cashbookRepository,
+                            container.cashbookAdjustmentRepository
+                        ) as T
+
+                    modelClass.isAssignableFrom(ProductViewModel::class.java) ->
+                        ProductViewModel(
+                            container.appSettingsRepository,
+                            container.productRepository
+                        ) as T
 
                     else -> throw IllegalArgumentException("Unknown ViewModel")
                 }
@@ -138,16 +145,20 @@ private lateinit var productViewModel: ProductViewModel
         cashbookViewModel =
             ViewModelProvider(this, factory)[CashbookViewModel::class.java]
 
+        productViewModel =
+            ViewModelProvider(this, factory)[ProductViewModel::class.java]
+
         setContent {
             MaterialTheme {
                 AmarHisabRoot(
-                    dashboardViewModel,
-                    saleFormViewModel,
-                    saleHistoryViewModel,
-                    customerDueViewModel,
-                    supplierDueViewModel,
-                    reportViewModel,
-                    cashbookViewModel
+                    dashboardViewModel = dashboardViewModel,
+                    saleFormViewModel = saleFormViewModel,
+                    saleHistoryViewModel = saleHistoryViewModel,
+                    customerDueViewModel = customerDueViewModel,
+                    supplierDueViewModel = supplierDueViewModel,
+                    reportViewModel = reportViewModel,
+                    cashbookViewModel = cashbookViewModel,
+                    productViewModel = productViewModel
                 )
             }
         }
@@ -162,7 +173,8 @@ private fun AmarHisabRoot(
     customerDueViewModel: CustomerDueViewModel,
     supplierDueViewModel: SupplierDueViewModel,
     reportViewModel: ReportViewModel,
-    cashbookViewModel: CashbookViewModel
+    cashbookViewModel: CashbookViewModel,
+    productViewModel: ProductViewModel
 ) {
     var page by rememberSaveable {
         mutableStateOf("dashboard")
@@ -170,6 +182,7 @@ private fun AmarHisabRoot(
 
     Surface(modifier = Modifier.fillMaxSize()) {
         when (page) {
+
             "sale" -> SaleEntryScreen(
                 viewModel = saleFormViewModel,
                 onBack = { page = "dashboard" }
@@ -200,6 +213,11 @@ private fun AmarHisabRoot(
                 onBack = { page = "dashboard" }
             )
 
+            "products" -> ProductScreen(
+                viewModel = productViewModel,
+                onBack = { page = "dashboard" }
+            )
+
             else -> DashboardScreen(
                 viewModel = dashboardViewModel,
                 onAddSale = { page = "sale" },
@@ -207,7 +225,8 @@ private fun AmarHisabRoot(
                 onShowCustomerDues = { page = "customerDues" },
                 onShowSupplierDues = { page = "supplierDues" },
                 onShowReports = { page = "reports" },
-                onShowCashbook = { page = "cashbook" }
+                onShowCashbook = { page = "cashbook" },
+                onShowProducts = { page = "products" }
             )
         }
     }
@@ -221,7 +240,8 @@ private fun DashboardScreen(
     onShowCustomerDues: () -> Unit,
     onShowSupplierDues: () -> Unit,
     onShowReports: () -> Unit,
-    onShowCashbook: () -> Unit
+    onShowCashbook: () -> Unit,
+    onShowProducts: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -349,6 +369,15 @@ private fun DashboardScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("বিক্রি যোগ করুন")
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedButton(
+                onClick = onShowProducts,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("পণ্য ব্যবস্থাপনা")
             }
 
             Spacer(Modifier.height(10.dp))
