@@ -1,6 +1,7 @@
 
 package com.amarhisab.app.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,7 +9,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.amarhisab.app.data.models.CustomerBalance
 import com.amarhisab.app.viewmodels.CustomerDueViewModel
 import java.math.BigDecimal
@@ -21,189 +21,139 @@ fun CustomerDueScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
 
+    var searchText by remember { mutableStateOf("") }
+    var selectedCustomerId by remember { mutableStateOf<Long?>(null) }
     var showCustomerDialog by remember { mutableStateOf(false) }
     var showDueDialog by remember { mutableStateOf(false) }
-
-    var selectedCustomer by remember {
-        mutableStateOf<CustomerBalance?>(null)
-    }
-
+    var selectedForDue by remember { mutableStateOf<CustomerBalance?>(null) }
     var paymentDueId by remember { mutableStateOf<Long?>(null) }
 
-    var paymentAmount by remember { mutableStateOf("") }
+    val selectedCustomer = state.customers.firstOrNull {
+        it.customerId == selectedCustomerId
+    }
+
+    val filteredCustomers = state.customers.filter {
+        it.name.contains(searchText, ignoreCase = true) ||
+            it.phone.contains(searchText, ignoreCase = true)
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .padding(16.dp)
     ) {
-        OutlinedButton(onClick = onBack) {
+        OutlinedButton(onClick = {
+            if (selectedCustomerId != null) {
+                selectedCustomerId = null
+            } else {
+                onBack()
+            }
+        }) {
             Text("← ফিরে যান")
         }
 
         Spacer(Modifier.height(16.dp))
 
-        Text(
-            "কাস্টমারের বাকি হিসাব",
-            style = MaterialTheme.typography.headlineMedium
-        )
+        if (selectedCustomer == null) {
+            Text(
+                "কাস্টমার তালিকা",
+                style = MaterialTheme.typography.headlineMedium
+            )
 
-        Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
 
-        when {
-            state.isLoading -> {
-                CircularProgressIndicator()
-                Text("হিসাব লোড হচ্ছে...")
-            }
-
-            state.businessId == null -> {
-                Text("আগে একটি ব্যবসা তৈরি করুন।")
-            }
-
-            else -> {
-                SummaryCard(
-                    "মোট বাকি",
-                    formatTaka(state.totalDuePoisha)
-                )
-
-                SummaryCard(
-                    "মোট জমা",
-                    formatTaka(state.totalReceivedPoisha)
-                )
-
-                SummaryCard(
-                    "এখনো পাওনা",
-                    formatTaka(state.totalOutstandingPoisha)
-                )
-
-                Spacer(Modifier.height(16.dp))
-
-                Button(
-                    onClick = { showCustomerDialog = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("+ নতুন কাস্টমার যোগ করুন")
+            when {
+                state.isLoading -> {
+                    CircularProgressIndicator()
+                    Text("কাস্টমারের হিসাব লোড হচ্ছে...")
                 }
 
-                Spacer(Modifier.height(10.dp))
-
-                OutlinedButton(
-                    onClick = { showDueDialog = true },
-                    enabled = state.customers.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("+ কাস্টমারের বাকি যোগ করুন")
+                state.businessId == null -> {
+                    Text("আগে একটি ব্যবসা তৈরি করুন।")
                 }
 
-                Spacer(Modifier.height(20.dp))
+                else -> {
+                    SummaryCard(
+                        "মোট কাস্টমার",
+                        state.customers.size.toString()
+                    )
+                    SummaryCard(
+                        "মোট পাওনা",
+                        formatTaka(state.totalOutstandingPoisha)
+                    )
 
-                Text(
-                    "কাস্টমার তালিকা",
-                    style = MaterialTheme.typography.titleLarge
-                )
+                    Spacer(Modifier.height(12.dp))
 
-                Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        label = { Text("নাম বা মোবাইল দিয়ে খুঁজুন") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
 
-                if (!state.hasCustomers) {
-                    Text("এখনো কোনো কাস্টমার যোগ করা হয়নি।")
-                } else {
-                    state.customers.forEach { customer ->
-                        CustomerCard(
-                            customer = customer,
-                            onAddDue = {
-                                selectedCustomer = customer
-                                showDueDialog = true
-                            },
-                            onReceive = {
-                                selectedCustomer = customer
-                                paymentDueId = state.dues
-                                    .firstOrNull {
-                                        it.due.customerId == customer.customerId &&
-                                            it.outstandingPoisha > 0
-                                    }?.due?.id
-                            }
-                        )
+                    Spacer(Modifier.height(10.dp))
+
+                    Button(
+                        onClick = { showCustomerDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("+ নতুন কাস্টমার যোগ করুন")
                     }
-                }
 
-                Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(16.dp))
 
-                Text(
-                    "বাকি লেনদেনের তালিকা",
-                    style = MaterialTheme.typography.titleLarge
-                )
-
-                Spacer(Modifier.height(10.dp))
-
-                if (state.dues.isEmpty()) {
-                    Text("এখনো কোনো বাকি লেনদেন নেই।")
-                } else {
-                    state.dues.forEach { item ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 5.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp)
-                            ) {
-                                Text(
-                                    item.customerName ?: "কাস্টমার",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-
-                                Text(
-                                    "মোট বাকি: ${formatTaka(item.due.principalPoisha)}"
-                                )
-
-                                Text(
-                                    "জমা: ${formatTaka(item.due.paidPoisha)}"
-                                )
-
-                                Text(
-                                    "এখনো পাওনা: ${formatTaka(item.outstandingPoisha)}",
-                                    color = MaterialTheme.colorScheme.error
-                                )
-
-                                if (item.outstandingPoisha > 0) {
-                                    Spacer(Modifier.height(8.dp))
-
-                                    OutlinedButton(
-                                        onClick = {
-                                            paymentDueId = item.due.id
-                                            selectedCustomer = null
-                                            paymentAmount = ""
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text("টাকা আদায় করুন")
-                                    }
+                    if (filteredCustomers.isEmpty()) {
+                        Text(
+                            if (state.customers.isEmpty())
+                                "এখনো কোনো কাস্টমার যোগ করা হয়নি।"
+                            else
+                                "কোনো কাস্টমার পাওয়া যায়নি।"
+                        )
+                    } else {
+                        filteredCustomers.forEach { customer ->
+                            CustomerListCard(
+                                customer = customer,
+                                onClick = {
+                                    selectedCustomerId = customer.customerId
                                 }
-                            }
+                            )
                         }
                     }
                 }
-
-                if (state.isSaving) {
-                    Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth()
-                    )
+            }
+        } else {
+            CustomerDetailsContent(
+                customer = selectedCustomer,
+                dues = state.dues.filter {
+                    it.due.customerId == selectedCustomer.customerId
+                },
+                onAddDue = {
+                    selectedForDue = selectedCustomer
+                    showDueDialog = true
+                },
+                onReceive = { dueId ->
+                    paymentDueId = dueId
                 }
+            )
+        }
 
-                state.message?.let { message ->
-                    Spacer(Modifier.height(10.dp))
+        if (state.isSaving) {
+            Spacer(Modifier.height(12.dp))
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
-                    Text(
-                        message,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    TextButton(onClick = viewModel::clearMessage) {
-                        Text("ঠিক আছে")
-                    }
-                }
+        state.message?.let { message ->
+            Spacer(Modifier.height(12.dp))
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.primary
+            )
+            TextButton(onClick = viewModel::clearMessage) {
+                Text("ঠিক আছে")
             }
         }
     }
@@ -221,28 +171,22 @@ fun CustomerDueScreen(
     if (showDueDialog) {
         AddCustomerDueDialog(
             customers = state.customers,
-            initialCustomer = selectedCustomer,
+            initialCustomer = selectedForDue,
             onDismiss = {
                 showDueDialog = false
-                selectedCustomer = null
+                selectedForDue = null
             },
             onSave = { customerId, amount, note ->
-                viewModel.addCustomerDue(
-                    customerId,
-                    amount,
-                    note
-                )
+                viewModel.addCustomerDue(customerId, amount, note)
                 showDueDialog = false
-                selectedCustomer = null
+                selectedForDue = null
             }
         )
     }
 
     paymentDueId?.let { dueId ->
         PaymentDialog(
-            onDismiss = {
-                paymentDueId = null
-            },
+            onDismiss = { paymentDueId = null },
             onSave = { amount ->
                 viewModel.receivePayment(dueId, amount)
                 paymentDueId = null
@@ -252,19 +196,17 @@ fun CustomerDueScreen(
 }
 
 @Composable
-private fun CustomerCard(
+private fun CustomerListCard(
     customer: CustomerBalance,
-    onAddDue: () -> Unit,
-    onReceive: () -> Unit
+    onClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp)
+            .padding(vertical = 6.dp)
+            .clickable(onClick = onClick)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
+        Column(Modifier.padding(16.dp)) {
             Text(
                 customer.name,
                 style = MaterialTheme.typography.titleLarge
@@ -277,29 +219,108 @@ private fun CustomerCard(
             Spacer(Modifier.height(8.dp))
 
             Text("মোট বাকি: ${formatTaka(customer.totalDuePoisha)}")
-            Text("জমা দিয়েছে: ${formatTaka(customer.totalReceivedPoisha)}")
+            Text("জমা: ${formatTaka(customer.totalReceivedPoisha)}")
 
             Text(
                 "বর্তমান পাওনা: ${formatTaka(customer.outstandingPoisha)}",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.error
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.titleMedium
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
-            OutlinedButton(
-                onClick = onAddDue,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("এই কাস্টমারের বাকি যোগ করুন")
-            }
+            Text(
+                "বিস্তারিত দেখতে চাপ দিন →",
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
 
-            OutlinedButton(
-                onClick = onReceive,
-                enabled = customer.outstandingPoisha > 0,
-                modifier = Modifier.fillMaxWidth()
+@Composable
+private fun CustomerDetailsContent(
+    customer: CustomerBalance,
+    dues: List<com.amarhisab.app.data.database.DueListItem>,
+    onAddDue: () -> Unit,
+    onReceive: (Long) -> Unit
+) {
+    Text(
+        customer.name,
+        style = MaterialTheme.typography.headlineMedium
+    )
+
+    if (customer.phone.isNotBlank()) {
+        Text("মোবাইল: ${customer.phone}")
+    }
+
+    Spacer(Modifier.height(16.dp))
+
+    SummaryCard("মোট বাকি", formatTaka(customer.totalDuePoisha))
+    SummaryCard("মোট জমা", formatTaka(customer.totalReceivedPoisha))
+    SummaryCard("বর্তমান পাওনা", formatTaka(customer.outstandingPoisha))
+
+    Spacer(Modifier.height(14.dp))
+
+    Button(
+        onClick = onAddDue,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text("+ নতুন বাকি যোগ করুন")
+    }
+
+    Spacer(Modifier.height(18.dp))
+
+    Text(
+        "বাকি লেনদেনের ইতিহাস",
+        style = MaterialTheme.typography.titleLarge
+    )
+
+    Spacer(Modifier.height(8.dp))
+
+    if (dues.isEmpty()) {
+        Text("এই কাস্টমারের কোনো বাকি লেনদেন নেই।")
+    } else {
+        dues.forEach { item ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 5.dp)
             ) {
-                Text("টাকা আদায় করুন")
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        "বাকির পরিমাণ: ${formatTaka(item.due.principalPoisha)}",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text("জমা: ${formatTaka(item.due.paidPoisha)}")
+                    Text(
+                        "বাকি আছে: ${formatTaka(item.outstandingPoisha)}",
+                        color = MaterialTheme.colorScheme.error
+                    )
+
+                    if (item.due.note.isNotBlank()) {
+                        Text("বিবরণ: ${item.due.note}")
+                    }
+
+                    Text(
+                        "তারিখ: ${formatDate(item.due.issueDate)}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    if (item.outstandingPoisha > 0) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { onReceive(item.due.id) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("টাকা আদায় করুন")
+                        }
+                    } else {
+                        Text(
+                            "সম্পূর্ণ পরিশোধ হয়েছে",
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             }
         }
     }
@@ -323,6 +344,7 @@ private fun AddCustomerDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("কাস্টমারের নাম") },
+                    modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
 
@@ -332,6 +354,7 @@ private fun AddCustomerDialog(
                     value = phone,
                     onValueChange = { phone = it },
                     label = { Text("মোবাইল নম্বর") },
+                    modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
 
@@ -340,15 +363,14 @@ private fun AddCustomerDialog(
                 OutlinedTextField(
                     value = address,
                     onValueChange = { address = it },
-                    label = { Text("ঠিকানা (ঐচ্ছিক)") }
+                    label = { Text("ঠিকানা (ঐচ্ছিক)") },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
             Button(
-                onClick = {
-                    onSave(name, phone, address)
-                },
+                onClick = { onSave(name, phone, address) },
                 enabled = name.isNotBlank()
             ) {
                 Text("সংরক্ষণ")
@@ -369,10 +391,7 @@ private fun AddCustomerDueDialog(
     onDismiss: () -> Unit,
     onSave: (Long, String, String) -> Unit
 ) {
-    var selected by remember {
-        mutableStateOf(initialCustomer)
-    }
-
+    var selected by remember { mutableStateOf(initialCustomer) }
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
@@ -382,8 +401,6 @@ private fun AddCustomerDueDialog(
         title = { Text("কাস্টমারের বাকি যোগ করুন") },
         text = {
             Column {
-                Text("কাস্টমার নির্বাচন করুন")
-
                 Box {
                     OutlinedButton(
                         onClick = { expanded = true },
@@ -414,6 +431,7 @@ private fun AddCustomerDueDialog(
                     value = amount,
                     onValueChange = { amount = it },
                     label = { Text("বাকির পরিমাণ (৳)") },
+                    modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
 
@@ -422,7 +440,8 @@ private fun AddCustomerDueDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("বিবরণ (ঐচ্ছিক)") }
+                    label = { Text("বিবরণ (ঐচ্ছিক)") },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         },
@@ -510,4 +529,11 @@ private fun formatTaka(poisha: Long): String {
         .movePointLeft(2)
         .setScale(2, RoundingMode.HALF_UP)
         .toPlainString()
+}
+
+private fun formatDate(millis: Long): String {
+    return java.text.SimpleDateFormat(
+        "dd-MM-yyyy, hh:mm a",
+        java.util.Locale("bn", "BD")
+    ).format(java.util.Date(millis))
 }
