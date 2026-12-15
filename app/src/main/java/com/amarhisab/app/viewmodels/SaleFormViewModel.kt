@@ -1,4 +1,3 @@
-
 package com.amarhisab.app.viewmodels
 
 import androidx.lifecycle.ViewModel
@@ -314,6 +313,9 @@ class SaleFormViewModel(
             }
         }
 
+        // আজকের বিক্রি হলে বর্তমান সময় যুক্ত হবে।
+        val saleDate = saleDateWithCurrentTime(validDate)
+
         form.value = form.value.copy(
             isSaving = true,
             errorRes = null
@@ -327,7 +329,7 @@ class SaleFormViewModel(
                         productId = product.id,
                         quantityMilli = quantityMilli,
                         unitPricePoisha = unitPricePoisha,
-                        transactionDate = validDate,
+                        transactionDate = saleDate,
                         categoryId = state.selectedCategoryId,
                         customerId = state.selectedCustomerId,
                         paymentMethod = state.paymentMethod,
@@ -429,4 +431,25 @@ private fun todayStartMillis(): Long {
         set(Calendar.SECOND, 0)
         set(Calendar.MILLISECOND, 0)
     }.timeInMillis
+}
+
+private fun saleDateWithCurrentTime(selectedDate: Long): Long {
+    val selected = Calendar.getInstance().apply {
+        timeInMillis = selectedDate
+    }
+
+    val now = Calendar.getInstance()
+
+    val isToday =
+        selected.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
+        selected.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
+
+    if (isToday) {
+        selected.set(Calendar.HOUR_OF_DAY, now.get(Calendar.HOUR_OF_DAY))
+        selected.set(Calendar.MINUTE, now.get(Calendar.MINUTE))
+        selected.set(Calendar.SECOND, now.get(Calendar.SECOND))
+        selected.set(Calendar.MILLISECOND, now.get(Calendar.MILLISECOND))
+    }
+
+    return selected.timeInMillis
 }
