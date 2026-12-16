@@ -27,6 +27,7 @@ fun CustomerDueScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+val context = LocalContext.current
 
     var searchText by remember { mutableStateOf("") }
     var selectedCustomerId by remember { mutableStateOf<Long?>(null) }
