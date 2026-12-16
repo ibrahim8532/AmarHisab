@@ -1,4 +1,3 @@
-
 package com.amarhisab.app.screens
 
 import androidx.compose.foundation.clickable
@@ -27,6 +26,7 @@ fun CustomerDueScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     var searchText by remember { mutableStateOf("") }
     var selectedCustomerId by remember { mutableStateOf<Long?>(null) }
@@ -274,80 +274,7 @@ fun CustomerDueScreen(
                         }
                     }
 
-                    
-1 -> {
-    val customerDues = state.dues.filter {
-        it.due.customerId == selectedCustomer.customerId
-    }
 
-    val openCount = customerDues.count {
-        it.outstandingPoisha > 0
-    }
-
-    val paidCount = customerDues.count {
-        it.outstandingPoisha <= 0
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            "হিসাবের সারসংক্ষেপ",
-            style = MaterialTheme.typography.titleLarge
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Card(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("মোট বাকি")
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        formatTaka(selectedCustomer.totalDuePoisha),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                }
-            }
-
-            Card(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("মোট জমা")
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        formatTaka(selectedCustomer.totalReceivedPoisha),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                }
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer
-            )
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Text(
-                    "বর্তমান পাওনা",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -400,8 +327,6 @@ fun CustomerDueScreen(
     }
 }
 
-
-                    
 2 -> {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -427,6 +352,51 @@ fun CustomerDueScreen(
                 ?.takeIf { it.isNotBlank() }
                 ?: "নম্বর দেওয়া হয়নি"
         )
+
+        val customerPhone = selectedCustomerInfo?.phone
+            ?.takeIf { it.isNotBlank() }
+            .orEmpty()
+
+        val dialablePhone = customerPhone.filter {
+            it.isDigit() || it == '+'
+        }
+
+        val whatsappPhone = normalizeWhatsAppPhone(customerPhone)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(
+                onClick = {
+                    context.startActivity(
+                        Intent(
+                            Intent.ACTION_DIAL,
+                            Uri.parse("tel:$dialablePhone")
+                        )
+                    )
+                },
+                enabled = dialablePhone.isNotBlank(),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("☎ ফোন কল")
+            }
+
+            Button(
+                onClick = {
+                    context.startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://wa.me/$whatsappPhone")
+                        )
+                    )
+                },
+                enabled = whatsappPhone.isNotBlank(),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("WhatsApp")
+            }
+        }
 
         CustomerInfoItem(
             icon = "⌖",
@@ -693,7 +663,6 @@ private fun DetailInformationCard(title: String, value: String) {
     }
 }
 
-
 @Composable
 private fun CustomerInfoItem(
     icon: String,
@@ -749,7 +718,6 @@ private fun CustomerInfoItem(
         }
     }
 }
-
 
 @Composable
 private fun ListSummaryCard(
@@ -943,8 +911,6 @@ private fun OutstandingSummaryCard(amount: Long) {
     }
 }
 
-
-
 @Composable
 private fun CustomerDueHistoryCard(
     item: DueListItem,
@@ -981,7 +947,6 @@ private fun CustomerDueHistoryCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // তারিখ ও সময়
                 Surface(
                     modifier = Modifier.width(92.dp),
                     shape = RoundedCornerShape(14.dp),
@@ -1017,7 +982,6 @@ private fun CustomerDueHistoryCard(
 
                 Spacer(Modifier.width(12.dp))
 
-                // টাকার হিসাব
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
@@ -1127,7 +1091,84 @@ private fun CustomerDueHistoryCard(
     }
 }
 
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
 
+                        Text(
+                            formatTaka(item.due.paidPoisha),
+                            style = MaterialTheme.typography.bodyMedium,
+                            softWrap = false
+                        )
+                    }
+
+                    Spacer(Modifier.height(9.dp))
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(30.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = 10.dp,
+                                vertical = 8.dp
+                            ),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "বাকি আছে",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+
+                            Text(
+                                formatTaka(item.outstandingPoisha),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.titleSmall,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (item.due.note.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+
+                Text(
+                    "বিবরণ: ${item.due.note}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (item.outstandingPoisha > 0) {
+                Spacer(Modifier.height(12.dp))
+
+                OutlinedButton(
+                    onClick = onReceive,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(30.dp)
+                ) {
+                    Text("৳ টাকা আদায় করুন")
+                }
+            } else {
+                Spacer(Modifier.height(10.dp))
+
+                Text(
+                    "✓ সম্পূর্ণ টাকা আদায় হয়েছে",
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun EmptyCustomerMessage(message: String) {
@@ -1374,6 +1415,23 @@ private fun PaymentDialog(
             }
         }
     )
+}
+
+private fun normalizeWhatsAppPhone(phone: String): String {
+    var digits = phone
+        .mapNotNull { it.digitToIntOrNull()?.toString() }
+        .joinToString("")
+
+    if (digits.startsWith("00")) {
+        digits = digits.removePrefix("00")
+    }
+
+    return when {
+        digits.startsWith("880") -> digits
+        digits.startsWith("0") -> "88$digits"
+        digits.startsWith("1") && digits.length == 10 -> "880$digits"
+        else -> digits
+    }
 }
 
 private fun formatTaka(poisha: Long): String {
