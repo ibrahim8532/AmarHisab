@@ -56,61 +56,22 @@ enum class BlockReason {
     PAYMENT_ALREADY_SAVED,
     BUSINESS_HAS_OUTSTANDING_DUES,
     BUSINESS_HAS_FINANCIAL_RECORDS,
-    CATEGORY_IN_USE
+    CATEGORY_IN_USE,
+
+    /** The same save action (same requestId) was already saved: a retry or double tap. */
+    TRANSACTION_ALREADY_SAVED,
+
+    /**
+     * The due is the credit part of a sale. Its amount and existence follow the sale,
+     * so it can not be edited or deleted on its own.
+     */
+    DUE_LINKED_TO_SALE,
+
+    /**
+     * The transaction is a sale with a credit part (it has a linked due). It can not
+     * be edited or deleted on its own, or the sale and its due would disagree.
+     */
+    TRANSACTION_HAS_CREDIT
 }
 
-// ---------- Small helpers for chaining results ----------
-
-inline fun <T, R> RepoResult<T>.map(transform: (T) -> R): RepoResult<R> = when (this) {
-    is RepoResult.Success -> RepoResult.Success(transform(value))
-    is RepoResult.Failure -> this
-}
-
-inline fun <T, R> RepoResult<T>.flatMap(transform: (T) -> RepoResult<R>): RepoResult<R> =
-    when (this) {
-        is RepoResult.Success -> transform(value)
-        is RepoResult.Failure -> this
-    }
-
-/**
- * Gives the value on success. On failure it runs [onFailure], which normally returns
- * the failure to the caller, e.g.:
- *
- *     val name = Validators.requiredText(...).getOrElse { return@repoCall it }
- */
-inline fun <T> RepoResult<T>.getOrElse(onFailure: (RepoResult.Failure) -> T): T =
-    when (this) {
-        is RepoResult.Success -> value
-        is RepoResult.Failure -> onFailure(this)
-    }
-
-// ---------- Running repository work safely ----------
-
-/**
- * Runs [block] on [dispatcher] (never the main thread) and turns any unexpected
- * exception into RepoResult.Failure(Unexpected). Coroutine cancellation is passed
- * through untouched. Nothing is logged, so no financial data can leak into logs.
- */
-suspend fun <T> repoCall(
-    dispatcher: CoroutineDispatcher,
-    block: suspend () -> RepoResult<T>
-): RepoResult<T> = withContext(dispatcher) {
-    try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        RepoResult.Failure(RepoError.Unexpected)
-    }
-}
-
-// ---------- Clock ----------
-
-/** Source of "now" in epoch milliseconds. Tests can supply a fixed time. */
-fun interface AppClock {
-    fun nowMillis(): Long
-
-    companion object {
-        val System: AppClock = AppClock { java.lang.System.currentTimeMillis() }
-    }
-}
+// ---------- Small
