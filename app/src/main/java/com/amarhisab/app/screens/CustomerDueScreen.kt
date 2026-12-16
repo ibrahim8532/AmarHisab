@@ -430,7 +430,7 @@ fun CustomerDueScreen(
         }
     }
 }
-}
+
 
                 Spacer(Modifier.height(18.dp))
             }
