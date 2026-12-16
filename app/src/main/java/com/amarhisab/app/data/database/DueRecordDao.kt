@@ -99,6 +99,17 @@ interface DueRecordDao {
     @Query(DUE_LIST_SELECT + "WHERE d.businessId = :businessId AND d.id = :id")
     fun observeItem(businessId: Long, id: Long): Flow<DueListItem?>
 
+    /**
+     * The due created from the credit part of a sale, or null when the transaction has
+     * none (a full cash sale, or any other transaction). Soft-deleted dues are included.
+     * The unique index on transactionId means there is at most one.
+     */
+    @Query(
+        "SELECT * FROM due_records WHERE businessId = :businessId " +
+            "AND transactionId = :transactionId"
+    )
+    suspend fun getByTransactionId(businessId: Long, transactionId: Long): DueRecord?
+
     // ---------- Lists ----------
 
     /** RECEIVABLE or PAYABLE, newest first. Includes paid dues (history). */
