@@ -444,7 +444,48 @@ val context = LocalContext.current
                 ?.takeIf { it.isNotBlank() }
                 ?: "কোনো অতিরিক্ত তথ্য নেই"
         )
+val customerPhone = selectedCustomerInfo?.phone
+    ?.takeIf { it.isNotBlank() }
+    ?: selectedCustomer.phone
 
+OutlinedButton(
+    onClick = {
+        val phone = customerPhone.filter { it.isDigit() }
+        val normalizedPhone = when {
+            phone.startsWith("880") -> phone
+            phone.startsWith("0") -> "88$phone"
+            else -> "880$phone"
+        }
+
+        val message = """
+আসসালামু আলাইকুম ${selectedCustomer.name}।
+আপনার কাছে আমার মোট বাকি আছে ${formatTaka(selectedCustomer.outstandingPoisha)}।
+সুযোগমতো টাকাটা পরিশোধ করবেন। ধন্যবাদ।
+        """.trimIndent()
+
+        val url = "https://wa.me/$normalizedPhone?text=${Uri.encode(message)}"
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        )
+    },
+    enabled = customerPhone.isNotBlank(),
+    modifier = Modifier.fillMaxWidth()
+) {
+    Text("WhatsApp-এ বাকি টাকার মেসেজ পাঠান")
+}
+
+OutlinedButton(
+    onClick = {
+        val phone = customerPhone.filter { it.isDigit() }
+        context.startActivity(
+            Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))
+        )
+    },
+    enabled = customerPhone.isNotBlank(),
+    modifier = Modifier.fillMaxWidth()
+) {
+    Text("কাস্টমারকে কল করুন")
+}
         Button(
             onClick = {
                 showEditCustomerDialog = true
