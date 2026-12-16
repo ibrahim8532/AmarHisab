@@ -68,6 +68,9 @@ private const val TOTALS_SELECT =
  *
  * tzOffsetMillis (daily/monthly grouping) is the device UTC offset in milliseconds,
  * so days and months are grouped by local time. Bangladesh is UTC+6 with no DST.
+ *
+ * Income, expense and profit always use amountPoisha (the full amount). A credit sale
+ * is counted in full on its sale date. paidAtEntryPoisha is only for the cashbook.
  */
 @Dao
 interface TransactionDao {
@@ -92,6 +95,20 @@ interface TransactionDao {
             "WHERE businessId = :businessId AND id = :id AND isDeleted = 1"
     )
     suspend fun restore(businessId: Long, id: Long, now: Long): Int
+
+    // ---------- Duplicate protection ----------
+
+    /**
+     * How many transactions of this business were saved with this requestId (deleted
+     * ones included). Above 0 means this save action already happened, so a retry or
+     * double tap must not create a second record. The unique index on requestId is the
+     * final safety net behind this check.
+     */
+    @Query(
+        "SELECT COUNT(*) FROM transactions " +
+            "WHERE businessId = :businessId AND requestId = :requestId"
+    )
+    suspend fun countByRequestId(businessId: Long, requestId: String): Int
 
     // ---------- Single record ----------
 
