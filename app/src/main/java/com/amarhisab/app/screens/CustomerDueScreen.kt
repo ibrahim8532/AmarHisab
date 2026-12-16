@@ -17,6 +17,9 @@ import com.amarhisab.app.data.models.CustomerBalance
 import com.amarhisab.app.viewmodels.CustomerDueViewModel
 import java.math.BigDecimal
 import java.math.RoundingMode
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun CustomerDueScreen(
