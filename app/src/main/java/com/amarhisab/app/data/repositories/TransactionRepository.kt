@@ -37,6 +37,12 @@ data class TransactionInput(
  * - Categories and customers must exist in the same business and not be archived/deleted.
  * - A transaction's type is fixed when it is created and cannot be changed by an edit.
  * - Transactions are never hard-deleted. Deleting sets isDeleted and deletedAt.
+ * - Income, expense and profit always use amountPoisha (the full amount).
+ *   paidAtEntryPoisha is the cash actually received/paid at the time and is read
+ *   only by the cashbook.
+ * - A sale with a credit part is created only by SaleRepository (through
+ *   [addWithinTransaction]) together with its due. Such a transaction can not be
+ *   edited or deleted on its own.
  * - Writes run on [ioDispatcher] through repoCall, never on the main thread.
  */
 class TransactionRepository(
@@ -49,6 +55,7 @@ class TransactionRepository(
     private val expenseDao = database.expenseCategoryDao()
     private val customerDao = database.customerDao()
     private val businessDao = database.businessDao()
+    private val dueDao = database.dueRecordDao()
 
     // ---------- Observe ----------
 
@@ -145,44 +152,113 @@ class TransactionRepository(
 
     // ---------- Add ----------
 
-    /** Adds an income or expense transaction and returns its new id. */
+    /**
+     * Adds an income or expense transaction and returns its new id. The whole amount
+     * counts as received/paid at once: for the CASH method paidAtEntryPoisha is the
+     * full amount, for any other method it is 0 (it does not touch physical cash).
+     * For a sale with a credit part use SaleRepository.
+     */
     suspend fun addTransaction(
         businessId: Long,
         type: TransactionType,
         input: TransactionInput
     ): RepoResult<Long> = repoCall(ioDispatcher) {
-        val clean = validate(input).getOrElse { return@repoCall it }
-
         database.withTransaction<RepoResult<Long>> {
-            if (!businessIsUsable(businessId)) return@withTransaction notFound()
-
-            checkReferences(
+            addWithinTransaction(
                 businessId = businessId,
                 type = type,
-                categoryId = clean.categoryId,
-                customerId = clean.customerId,
-                keepCategoryId = null,
-                keepCustomerId = null
-            ).getOrElse { return@withTransaction it }
-
-            val now = clock.nowMillis()
-            val newId = transactionDao.insert(
-                TransactionRecord(
-                    businessId = businessId,
-                    type = type,
-                    amountPoisha = clean.amountPoisha,
-                    incomeCategoryId = if (type == TransactionType.INCOME) clean.categoryId else null,
-                    expenseCategoryId = if (type == TransactionType.EXPENSE) clean.categoryId else null,
-                    customerId = clean.customerId,
-                    paymentMethod = clean.paymentMethod,
-                    note = clean.note,
-                    transactionDate = clean.transactionDate,
-                    createdAt = now,
-                    updatedAt = now
-                )
+                input = input,
+                paidAtEntryPoisha = cashPart(input.paymentMethod, input.amountPoisha),
+                requestId = null
             )
-            RepoResult.Success(newId)
         }
+    }
+
+    /**
+     * Saves one transaction with an explicit cash-received amount and a requestId.
+     * Used by SaleRepository for sales (including the credit part of a sale).
+     *
+     * MUST be called inside database.withTransaction: it does not start its own
+     * transaction, so the caller can save the sale item and the due in the same one.
+     *
+     * - [paidAtEntryPoisha]: cash received at the time, from 0 up to the amount. The
+     *   caller works it out with [cashPart]. For EXPENSE only the full-payment value
+     *   is accepted (credit purchases are not supported yet).
+     * - [requestId]: one value per save action; the same value again returns
+     *   Blocked(TRANSACTION_ALREADY_SAVED) and saves nothing. Pass null to skip.
+     */
+    internal suspend fun addWithinTransaction(
+        businessId: Long,
+        type: TransactionType,
+        input: TransactionInput,
+        paidAtEntryPoisha: Long,
+        requestId: String?
+    ): RepoResult<Long> {
+        val clean = validate(input).getOrElse { return it }
+
+        if (paidAtEntryPoisha < 0L || paidAtEntryPoisha > clean.amountPoisha) {
+            return RepoResult.Failure(
+                RepoError.Validation(ValidationField.AMOUNT, ValidationProblem.OUT_OF_RANGE)
+            )
+        }
+        if (type == TransactionType.EXPENSE &&
+            paidAtEntryPoisha != cashPart(clean.paymentMethod, clean.amountPoisha)
+        ) {
+            return RepoResult.Failure(
+                RepoError.Validation(ValidationField.AMOUNT, ValidationProblem.INVALID)
+            )
+        }
+
+        val cleanRequestId: String? = if (requestId == null) {
+            null
+        } else {
+            val trimmed = requestId.trim()
+            if (trimmed.isEmpty() || trimmed.length > MAX_REQUEST_ID_LENGTH) {
+                // A missing or oversized requestId is a programming error: without it
+                // the duplicate protection would not work.
+                return RepoResult.Failure(RepoError.Unexpected)
+            }
+            trimmed
+        }
+
+        if (!businessIsUsable(businessId)) return notFound()
+
+        if (cleanRequestId != null &&
+            transactionDao.countByRequestId(businessId, cleanRequestId) > 0
+        ) {
+            return RepoResult.Failure(
+                RepoError.Blocked(BlockReason.TRANSACTION_ALREADY_SAVED)
+            )
+        }
+
+        checkReferences(
+            businessId = businessId,
+            type = type,
+            categoryId = clean.categoryId,
+            customerId = clean.customerId,
+            keepCategoryId = null,
+            keepCustomerId = null
+        ).getOrElse { return it }
+
+        val now = clock.nowMillis()
+        val newId = transactionDao.insert(
+            TransactionRecord(
+                businessId = businessId,
+                type = type,
+                amountPoisha = clean.amountPoisha,
+                incomeCategoryId = if (type == TransactionType.INCOME) clean.categoryId else null,
+                expenseCategoryId = if (type == TransactionType.EXPENSE) clean.categoryId else null,
+                customerId = clean.customerId,
+                paymentMethod = clean.paymentMethod,
+                note = clean.note,
+                transactionDate = clean.transactionDate,
+                createdAt = now,
+                updatedAt = now,
+                paidAtEntryPoisha = paidAtEntryPoisha,
+                requestId = cleanRequestId
+            )
+        )
+        return RepoResult.Success(newId)
     }
 
     // ---------- Edit ----------
@@ -191,6 +267,9 @@ class TransactionRepository(
      * Edits a transaction. Its type and business never change. If the transaction
      * already uses a category or customer that has since been archived or deleted,
      * keeping that same one is allowed; choosing a different one must be a current one.
+     *
+     * Refused (Blocked, TRANSACTION_HAS_CREDIT) for a sale that has a credit part,
+     * because its amount and its due must stay consistent.
      */
     suspend fun updateTransaction(
         businessId: Long,
@@ -202,6 +281,10 @@ class TransactionRepository(
         database.withTransaction<RepoResult<Unit>> {
             val existing = transactionDao.getById(businessId, transactionId)
             if (existing == null || existing.isDeleted) return@withTransaction notFound()
+
+            if (dueDao.getByTransactionId(businessId, transactionId) != null) {
+                return@withTransaction creditBlocked()
+            }
 
             val keepCategoryId = when (existing.type) {
                 TransactionType.INCOME -> existing.incomeCategoryId
@@ -228,7 +311,8 @@ class TransactionRepository(
                     paymentMethod = clean.paymentMethod,
                     note = clean.note,
                     transactionDate = clean.transactionDate,
-                    updatedAt = clock.nowMillis()
+                    updatedAt = clock.nowMillis(),
+                    paidAtEntryPoisha = cashPart(clean.paymentMethod, clean.amountPoisha)
                 )
             )
             RepoResult.Success(Unit)
@@ -241,12 +325,18 @@ class TransactionRepository(
      * Soft-deletes a transaction. The row stays in the database (flagged with
      * isDeleted and deletedAt), disappears from lists and totals, and can be restored.
      * Use restore for an "Undo" action right after deleting.
+     *
+     * Refused (Blocked, TRANSACTION_HAS_CREDIT) for a sale that has a credit part.
      */
     suspend fun deleteTransaction(businessId: Long, transactionId: Long): RepoResult<Unit> =
         repoCall(ioDispatcher) {
             database.withTransaction<RepoResult<Unit>> {
                 val existing = transactionDao.getById(businessId, transactionId)
                 if (existing == null || existing.isDeleted) return@withTransaction notFound()
+
+                if (dueDao.getByTransactionId(businessId, transactionId) != null) {
+                    return@withTransaction creditBlocked()
+                }
 
                 transactionDao.softDelete(businessId, transactionId, clock.nowMillis())
                 RepoResult.Success(Unit)
@@ -350,7 +440,19 @@ class TransactionRepository(
     private fun invalid(field: ValidationField): RepoResult.Failure =
         RepoResult.Failure(RepoError.Validation(field, ValidationProblem.INVALID))
 
-    private companion object {
-        const val MAX_RECENT = 500
+    private fun creditBlocked(): RepoResult.Failure =
+        RepoResult.Failure(RepoError.Blocked(BlockReason.TRANSACTION_HAS_CREDIT))
+
+    companion object {
+        private const val MAX_RECENT = 500
+        private const val MAX_REQUEST_ID_LENGTH = 64
+
+        /**
+         * The part of [receivedPoisha] that is physical cash: all of it for the CASH
+         * method, nothing for bKash, Nagad, Rocket, bank, card or other. This is what
+         * goes into paidAtEntryPoisha, and the cashbook adds it up.
+         */
+        fun cashPart(method: PaymentMethod, receivedPoisha: Long): Long =
+            if (method == PaymentMethod.CASH) receivedPoisha else 0L
     }
 }
