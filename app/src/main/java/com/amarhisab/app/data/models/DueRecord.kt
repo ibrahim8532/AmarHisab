@@ -19,13 +19,20 @@ import androidx.room.PrimaryKey
             parentColumns = ["id"],
             childColumns = ["customerId"],
             onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = TransactionRecord::class,
+            parentColumns = ["id"],
+            childColumns = ["transactionId"],
+            onDelete = ForeignKey.RESTRICT
         )
     ],
     indices = [
         Index("businessId"),
         Index("customerId"),
         Index(value = ["businessId", "direction", "status"]),
-        Index("dueDate")
+        Index("dueDate"),
+        Index(value = ["transactionId"], unique = true)
     ]
 )
 data class DueRecord(
@@ -46,5 +53,15 @@ data class DueRecord(
     val note: String = "",
     val isDeleted: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    /**
+     * Set only for the credit part of a sale: the INCOME transaction this due came
+     * from. Null for dues and loans entered by hand. The unique index means one sale
+     * can have at most one due, so a retry can never create a second one.
+     *
+     * For a sale-linked due, principalPoisha = the sale total minus the cash received
+     * at the time of sale, and it must not be edited or deleted on its own, because
+     * the sale and its due have to stay consistent.
+     */
+    val transactionId: Long? = null
 )
