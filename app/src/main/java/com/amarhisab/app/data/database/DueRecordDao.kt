@@ -59,13 +59,14 @@ interface DueRecordDao {
      * Edits the safe fields. Refuses (returns 0) if the new principal is below the amount
      * already paid. Status is recalculated from the paid amount.
      */
-    @Query(
+        @Query(
         "UPDATE due_records SET partyName = :partyName, principalPoisha = :newPrincipalPoisha, " +
             "dueDate = :dueDate, note = :note, " +
             "status = CASE WHEN paidPoisha >= :newPrincipalPoisha THEN 'PAID' " +
             "WHEN paidPoisha > 0 THEN 'PARTIAL' ELSE 'OPEN' END, " +
             "updatedAt = :now " +
             "WHERE businessId = :businessId AND id = :id AND isDeleted = 0 " +
+            "AND transactionId IS NULL " +
             "AND :newPrincipalPoisha >= paidPoisha AND :newPrincipalPoisha > 0"
     )
     suspend fun updateDetails(
@@ -85,11 +86,11 @@ interface DueRecordDao {
     )
     suspend fun softDelete(businessId: Long, id: Long, now: Long): Int
 
-    @Query(
-        "UPDATE due_records SET isDeleted = 0, updatedAt = :now " +
-            "WHERE businessId = :businessId AND id = :id AND isDeleted = 1"
+        @Query(
+        "UPDATE due_records SET isDeleted = 1, updatedAt = :now " +
+            "WHERE businessId = :businessId AND id = :id AND isDeleted = 0 " +
+            "AND transactionId IS NULL"
     )
-    suspend fun restore(businessId: Long, id: Long, now: Long): Int
 
     // ---------- Single record ----------
 
