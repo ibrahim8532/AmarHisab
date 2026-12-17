@@ -48,7 +48,7 @@ abstract class AmarHisabDatabase : RoomDatabase() {
     abstract fun appSettingsDao(): AppSettingsDao
     abstract fun productDao(): ProductDao
     abstract fun saleItemDao(): SaleItemDao
-    abstract fun cashbookAdjustmentDao(): CashbookAdjustmentDao
+        abstract fun cashbookDao(): CashbookDao
 
     companion object {
         const val DATABASE_NAME = "amar_hisab.db"
