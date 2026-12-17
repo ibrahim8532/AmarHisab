@@ -79,18 +79,18 @@ interface DueRecordDao {
         now: Long
     ): Int
 
-    /** Soft delete only. Payments stay in the database. */
+        /** Soft delete only. Payments stay in the database. */
     @Query(
         "UPDATE due_records SET isDeleted = 1, updatedAt = :now " +
             "WHERE businessId = :businessId AND id = :id AND isDeleted = 0"
     )
     suspend fun softDelete(businessId: Long, id: Long, now: Long): Int
 
-        @Query(
-        "UPDATE due_records SET isDeleted = 1, updatedAt = :now " +
-            "WHERE businessId = :businessId AND id = :id AND isDeleted = 0 " +
-            "AND transactionId IS NULL"
+    @Query(
+        "UPDATE due_records SET isDeleted = 0, updatedAt = :now " +
+            "WHERE businessId = :businessId AND id = :id AND isDeleted = 1"
     )
+    suspend fun restore(businessId: Long, id: Long, now: Long): Int
 
     // ---------- Single record ----------
 
