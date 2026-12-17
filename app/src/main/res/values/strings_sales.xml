@@ -103,5 +103,6 @@
     <string name="default_product_mola_singara">Mola singara</string>
     <string name="default_product_onion">Onion</string>
     <string name="error_received_invalid">Enter a valid amount received.</string>
-
+<string name="error_received_exceeds_total">Amount received cannot exceed the total amount.</string>
+<string name="error_customer_required">Please select a customer when there is an outstanding due.</string>
 </resources>
