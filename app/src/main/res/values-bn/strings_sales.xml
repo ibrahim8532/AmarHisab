@@ -100,6 +100,10 @@
     <string name="default_expense_transport">পরিবহন</string>
     <string name="default_expense_other">অন্যান্য ব্যয়</string>
     <string name="default_product_puri">পুরি</string>
-    <string name="default_product_mola_singara">মোলা সিঙ্গারা</string>
+    <string name="default_product_mola_singara">সিঙ্গারা</string>
     <string name="default_product_onion">পেঁয়াজ</string>
+<string name="error_received_invalid">এখন আদায় করা টাকার পরিমাণ সঠিকভাবে লিখুন।</string>
+<string name="error_received_exceeds_total">এখন আদায় করা টাকা মোট বিক্রির টাকার বেশি হতে পারবে না।</string>
+<string name="error_customer_required">বাকিতে বিক্রির জন্য একজন কাস্টমার নির্বাচন করুন।</string>
+    
 </resources>
