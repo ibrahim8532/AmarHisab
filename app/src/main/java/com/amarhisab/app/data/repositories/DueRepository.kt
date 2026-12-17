@@ -40,6 +40,9 @@ data class DueInput(
  * - paidPoisha and status are never written here: PaymentDao is the only authority.
  * - Direction, kind, customer and issue date are fixed after creation.
  * - Dues are never hard-deleted, and a due that has counted payments can not be deleted.
+ * - The credit part of a sale is a due linked to that sale (transactionId is set). It
+ *   is created only by SaleRepository, together with the sale, and can not be edited
+ *   or deleted here, so the sale and its due always agree.
  * - Writes run on [ioDispatcher] through repoCall, never on the main thread.
  */
 class DueRepository(
@@ -143,8 +146,10 @@ class DueRepository(
     // ---------- Add ----------
 
     /**
-     * Creates a due or loan and returns its new id. It starts with nothing paid
-     * (paidPoisha = 0, status OPEN); payments are added through PaymentRepository.
+     * Creates a due or loan entered by hand and returns its new id. It starts with
+     * nothing paid (paidPoisha = 0, status OPEN); payments are added through
+     * PaymentRepository. It is not linked to any sale (transactionId stays null).
+     * The credit part of a sale is created by SaleRepository, not here.
      */
     suspend fun addDue(businessId: Long, input: DueInput): RepoResult<Long> =
         repoCall(ioDispatcher) {
@@ -203,6 +208,7 @@ class DueRepository(
      * Edits the amount, party name, due date and note of a due. Direction, kind,
      * customer and issue date do not change.
      *
+     * Refused (Blocked, DUE_LINKED_TO_SALE) for the credit part of a sale.
      * The new principal must be above 0 and not below what has already been paid
      * (otherwise Validation AMOUNT / OUT_OF_RANGE). The status is re-derived by the
      * database from the paid amount; this function never sets it.
@@ -227,6 +233,8 @@ class DueRepository(
         database.withTransaction<RepoResult<Unit>> {
             val existing = dueDao.getById(businessId, dueId)
             if (existing == null || existing.isDeleted) return@withTransaction notFound()
+
+            if (existing.transactionId != null) return@withTransaction linkedToSale()
 
             if (principal < existing.paidPoisha) {
                 return@withTransaction RepoResult.Failure(
@@ -261,15 +269,19 @@ class DueRepository(
     // ---------- Delete (soft) and restore ----------
 
     /**
-     * Soft-deletes a due. Refused (Blocked, DUE_HAS_PAYMENTS) while any payment still
-     * counts toward it (paidPoisha > 0), so recorded money is never hidden. To remove
-     * such a due, void its payments first. The row always stays in the database.
+     * Soft-deletes a due. Refused while the due is the credit part of a sale
+     * (Blocked, DUE_LINKED_TO_SALE), and while any payment still counts toward it
+     * (Blocked, DUE_HAS_PAYMENTS, paidPoisha > 0), so recorded money is never hidden.
+     * To remove such a due, void its payments first. The row always stays in the
+     * database.
      */
     suspend fun deleteDue(businessId: Long, dueId: Long): RepoResult<Unit> =
         repoCall(ioDispatcher) {
             database.withTransaction<RepoResult<Unit>> {
                 val existing = dueDao.getById(businessId, dueId)
                 if (existing == null || existing.isDeleted) return@withTransaction notFound()
+
+                if (existing.transactionId != null) return@withTransaction linkedToSale()
 
                 if (existing.paidPoisha > 0L) {
                     return@withTransaction RepoResult.Failure(
@@ -318,4 +330,7 @@ class DueRepository(
 
     private fun invalid(field: ValidationField): RepoResult.Failure =
         RepoResult.Failure(RepoError.Validation(field, ValidationProblem.INVALID))
+
+    private fun linkedToSale(): RepoResult.Failure =
+        RepoResult.Failure(RepoError.Blocked(BlockReason.DUE_LINKED_TO_SALE))
 }
