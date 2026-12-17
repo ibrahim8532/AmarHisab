@@ -502,7 +502,11 @@ private fun SaleEntryScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = state.products.isNotEmpty()
             ) {
-                Text(state.selectedProduct?.name ?: "পণ্য নির্বাচন করুন")
+                Text(
+    state.products.firstOrNull {
+        it.id == state.selectedProductId
+    }?.name ?: "পণ্য নির্বাচন করুন"
+)
             }
 
             DropdownMenu(
@@ -546,7 +550,7 @@ private fun SaleEntryScreen(
                 Column(Modifier.padding(16.dp)) {
                     Text("মোট বিক্রির টাকা")
                     Text(
-                        formatTaka(state.totalPoisha),
+                        formatTaka(state.totalPoisha ?: 0L)
                         style = MaterialTheme.typography.headlineMedium
                     )
                 }
@@ -580,13 +584,13 @@ private fun SaleEntryScreen(
             Spacer(Modifier.height(10.dp))
 
             OutlinedTextField(
-                value = state.note,
+                value = state.noteText,
                 onValueChange = viewModel::onNoteChanged,
                 label = { Text("নোট (ঐচ্ছিক)") },
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (state.errorRes != null) {
+            if (state.formErrorRes != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "তথ্য সঠিক নয়। পরিমাণ ও দাম যাচাই করুন।",
