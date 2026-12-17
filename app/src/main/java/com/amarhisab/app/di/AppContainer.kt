@@ -1,3 +1,4 @@
+
 package com.amarhisab.app.di
 
 import android.content.Context
@@ -5,6 +6,7 @@ import com.amarhisab.app.data.database.AmarHisabDatabase
 import com.amarhisab.app.data.database.AppSettingsDao
 import com.amarhisab.app.data.database.BusinessDao
 import com.amarhisab.app.data.database.CashbookDao
+import com.amarhisab.app.data.database.CashbookAdjustmentDao
 import com.amarhisab.app.data.database.CustomerDao
 import com.amarhisab.app.data.database.DueRecordDao
 import com.amarhisab.app.data.database.ExpenseCategoryDao
@@ -15,6 +17,7 @@ import com.amarhisab.app.data.database.SaleItemDao
 import com.amarhisab.app.data.database.TransactionDao
 import com.amarhisab.app.data.repositories.AppSettingsRepository
 import com.amarhisab.app.data.repositories.BusinessRepository
+import com.amarhisab.app.data.repositories.CashbookAdjustmentRepository
 import com.amarhisab.app.data.repositories.CashbookRepository
 import com.amarhisab.app.data.repositories.CategoryRepository
 import com.amarhisab.app.data.repositories.CustomerRepository
@@ -24,15 +27,6 @@ import com.amarhisab.app.data.repositories.ProductRepository
 import com.amarhisab.app.data.repositories.SaleRepository
 import com.amarhisab.app.data.repositories.TransactionRepository
 
-/**
- * Manual dependency container. Created once by AmarHisabApp.
- *
- * It only ever uses the application context (never an Activity), and it gets the
- * database from AmarHisabDatabase.getInstance, so there is exactly one database.
- * The database file and every repository are created lazily on first use, which
- * keeps app start-up fast. Every repository receives this same database instance;
- * their IO dispatcher and clock use the defaults defined in each repository.
- */
 class AppContainer(context: Context) {
 
     private val appContext: Context = context.applicationContext
@@ -41,7 +35,7 @@ class AppContainer(context: Context) {
         AmarHisabDatabase.getInstance(appContext)
     }
 
-    // ---------- DAOs ----------
+    // DAOs
 
     val businessDao: BusinessDao
         get() = database.businessDao()
@@ -76,7 +70,10 @@ class AppContainer(context: Context) {
     val cashbookDao: CashbookDao
         get() = database.cashbookDao()
 
-    // ---------- Repositories (used by ViewModels) ----------
+    val cashbookAdjustmentDao: CashbookAdjustmentDao
+        get() = database.cashbookAdjustmentDao()
+
+    // Repositories
 
     val businessRepository: BusinessRepository by lazy {
         BusinessRepository(database)
@@ -110,13 +107,15 @@ class AppContainer(context: Context) {
         ProductRepository(database)
     }
 
-    /** Saves a sale as an income plus its product line, using the shared transactionRepository. */
     val saleRepository: SaleRepository by lazy {
         SaleRepository(database, transactionRepository)
     }
 
-    /** Read-only cash-in / cash-out calculated from transactions and payments. */
     val cashbookRepository: CashbookRepository by lazy {
         CashbookRepository(database)
+    }
+
+    val cashbookAdjustmentRepository: CashbookAdjustmentRepository by lazy {
+        CashbookAdjustmentRepository(cashbookAdjustmentDao)
     }
 }
