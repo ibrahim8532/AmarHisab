@@ -105,4 +105,8 @@
     <string name="error_received_invalid">Enter a valid amount received.</string>
 <string name="error_received_exceeds_total">Received amount cannot exceed the sale total.</string>
 <string name="error_customer_required">Select a customer for a credit sale.</string>
+<string name="error_received_invalid">এখন আদায় করা টাকার পরিমাণ সঠিকভাবে লিখুন।</string>
+<string name="error_received_exceeds_total">এখন আদায় করা টাকা মোট বিক্রির টাকার বেশি হতে পারবে না।</string>
+<string name="error_customer_required">বাকিতে বিক্রির জন্য একজন কাস্টমার নির্বাচন করুন।</string>
+    
 </resources>
