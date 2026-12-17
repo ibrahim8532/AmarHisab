@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- বাকিতে বিক্রির ফর্ম -->
+    <string name="sale_received_now_label">এখন পাওয়া টাকা (৳)</string>
+    <string name="sale_received_now_hint">খালি রাখলে পুরো টাকা পাওয়া ধরা হবে। বাকি থাকলে কত পেয়েছেন লিখুন; ০ মানে পুরোটাই বাকি।</string>
+    <string name="sale_payment_method_hint">এখন যে টাকা পেয়েছেন, তা কোন পদ্ধতিতে</string>
+    <string name="sale_credit_label">বাকি</string>
+    <string name="sale_credit_due_date_label">বাকি পরিশোধের তারিখ (ঐচ্ছিক)</string>
+    <string name="sale_credit_customer_hint">বাকি থাকলে একজন কাস্টমার বেছে নিতে হবে</string>
+
+    <!-- ত্রুটি -->
+    <string name="error_customer_required">বাকি থাকলে একজন কাস্টমার বেছে নিন</string>
+    <string name="error_received_invalid">সঠিক টাকা লিখুন (যেমন ২০০ বা ০)</string>
+    <string name="error_received_exceeds_total">পাওয়া টাকা মোট টাকার চেয়ে বেশি হতে পারবে না</string>
+
+    <!-- কাজ আটকে দেওয়ার বার্তা -->
+    <string name="blocked_transaction_already_saved">এই বিক্রি আগেই সংরক্ষিত হয়েছে।</string>
+    <string name="blocked_due_linked_to_sale">এটি একটি বিক্রির বাকি, তাই আলাদাভাবে বদলানো বা মোছা যাবে না।</string>
+    <string name="blocked_transaction_has_credit">এই বিক্রিতে বাকি আছে, তাই আলাদাভাবে বদলানো বা মোছা যাবে না।</string>
+</resources>
