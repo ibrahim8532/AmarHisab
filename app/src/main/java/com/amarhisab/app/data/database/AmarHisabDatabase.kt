@@ -48,9 +48,11 @@ abstract class AmarHisabDatabase : RoomDatabase() {
     abstract fun appSettingsDao(): AppSettingsDao
     abstract fun productDao(): ProductDao
     abstract fun saleItemDao(): SaleItemDao
-        abstract fun cashbookDao(): CashbookDao
+    abstract fun cashbookDao(): CashbookDao
+    abstract fun cashbookAdjustmentDao(): CashbookAdjustmentDao
 
     companion object {
+
         const val DATABASE_NAME = "amar_hisab.db"
 
         @Volatile
@@ -58,10 +60,12 @@ abstract class AmarHisabDatabase : RoomDatabase() {
 
         /**
          * Version 1 -> 2:
-         * Adds the cashbook adjustments table without deleting existing data.
+         * Adds cashbook adjustments without deleting existing data.
          */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
+
             override fun migrate(db: SupportSQLiteDatabase) {
+
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `cashbook_adjustments` (
@@ -109,7 +113,10 @@ abstract class AmarHisabDatabase : RoomDatabase() {
             }
         }
 
-        private fun build(appContext: Context): AmarHisabDatabase {
+        private fun build(
+            appContext: Context
+        ): AmarHisabDatabase {
+
             return Room.databaseBuilder(
                 appContext,
                 AmarHisabDatabase::class.java,
@@ -118,11 +125,12 @@ abstract class AmarHisabDatabase : RoomDatabase() {
                 .addMigrations(MIGRATION_1_2)
                 .addCallback(SeedCallback)
                 // Never use fallbackToDestructiveMigration().
-                // It can erase financial records.
+                // Financial records must not be erased.
                 .build()
         }
 
         private object SeedCallback : RoomDatabase.Callback() {
+
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
 
