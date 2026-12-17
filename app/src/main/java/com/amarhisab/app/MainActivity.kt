@@ -550,7 +550,7 @@ private fun SaleEntryScreen(
                 Column(Modifier.padding(16.dp)) {
                     Text("মোট বিক্রির টাকা")
                     Text(
-                        formatTaka(state.totalPoisha ?: 0L)
+                        formatTaka(state.totalPoisha ?: 0L), 
                         style = MaterialTheme.typography.headlineMedium
                     )
                 }
