@@ -494,6 +494,7 @@ private fun SummaryCard(
 }
 
 
+
 @Composable
 private fun SaleEntryScreen(
     viewModel: SaleFormViewModel,
@@ -501,9 +502,9 @@ private fun SaleEntryScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
 
-    var productMenu by remember { mutableStateOf(false) }
     var paymentMenu by remember { mutableStateOf(false) }
     var customerMenu by remember { mutableStateOf(false) }
+    var expandedProductIndex by remember { mutableStateOf<Int?>(null) }
 
     Column(
         modifier = Modifier
@@ -516,83 +517,201 @@ private fun SaleEntryScreen(
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("বিক্রি যোগ করুন", style = MaterialTheme.typography.headlineMedium)
+
+        Text(
+            "বিক্রি যোগ করুন",
+            style = MaterialTheme.typography.headlineMedium
+        )
 
         if (state.isLoading) {
+            Spacer(Modifier.height(16.dp))
+            CircularProgressIndicator()
             Text("পণ্য লোড হচ্ছে...")
         } else if (state.businessId == null) {
             Text("আগে ব্যবসা তৈরি করুন।")
         } else {
-            Spacer(Modifier.height(14.dp))
-            Text("পণ্য নির্বাচন করুন")
+            Spacer(Modifier.height(16.dp))
+
+            Text(
+                "পণ্যের তালিকা",
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            state.saleLines.forEachIndexed { index, line ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "পণ্য ${index + 1}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+
+                            TextButton(
+                                onClick = {
+                                    viewModel.removeProductLine(index)
+                                }
+                            ) {
+                                Text(
+                                    "বাদ দিন",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                expandedProductIndex = index
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = state.products.isNotEmpty()
+                        ) {
+                            Text(
+                                line.productName.ifBlank {
+                                    "পণ্য নির্বাচন করুন"
+                                }
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = expandedProductIndex == index,
+                            onDismissRequest = {
+                                expandedProductIndex = null
+                            }
+                        ) {
+                            state.products.forEach { product ->
+                                DropdownMenuItem(
+                                    text = { Text(product.name) },
+                                    onClick = {
+                                        viewModel.onLineProductSelected(
+                                            index,
+                                            product.id
+                                        )
+                                        expandedProductIndex = null
+                                    }
+                                )
+                            }
+                        }
+
+                        if (line.productErrorRes != null) {
+                            Text(
+                                "পণ্য নির্বাচন করুন।",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        OutlinedTextField(
+                            value = line.quantityText,
+                            onValueChange = {
+                                viewModel.onLineQuantityChanged(index, it)
+                            },
+                            label = { Text("পরিমাণ") },
+                            placeholder = { Text("যেমন: ১০") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+
+                        if (line.quantityErrorRes != null) {
+                            Text(
+                                "পরিমাণ সঠিক নয়।",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        OutlinedTextField(
+                            value = line.unitPriceText,
+                            onValueChange = {
+                                viewModel.onLineUnitPriceChanged(index, it)
+                            },
+                            label = { Text("প্রতি পিসের দাম (৳)") },
+                            placeholder = { Text("যেমন: ১০") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+
+                        if (line.priceErrorRes != null) {
+                            Text(
+                                "দাম সঠিক নয়।",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("এই পণ্যের মোট")
+
+                            Text(
+                                line.lineTotalPoisha?.let {
+                                    formatTaka(it)
+                                } ?: "—",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
+                }
+            }
 
             OutlinedButton(
-                onClick = { productMenu = true },
+                onClick = viewModel::addProductLine,
                 modifier = Modifier.fillMaxWidth(),
-                enabled = state.products.isNotEmpty()
+                enabled = state.saleLines.size < 100
             ) {
-                Text(
-                    state.products.firstOrNull {
-                        it.id == state.selectedProductId
-                    }?.name ?: "পণ্য নির্বাচন করুন"
-                )
+                Text("+ আরও পণ্য যোগ করুন")
             }
 
-            DropdownMenu(
-                expanded = productMenu,
-                onDismissRequest = { productMenu = false }
+            if (state.products.isEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text("আগে পণ্য যোগ করুন।")
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth()
             ) {
-                state.products.forEach { product ->
-                    DropdownMenuItem(
-                        text = { Text(product.name) },
-                        onClick = {
-                            viewModel.onProductSelected(product.id)
-                            productMenu = false
-                        }
+                Column(Modifier.padding(16.dp)) {
+                    Text("সর্বমোট বিক্রি")
+
+                    Text(
+                        state.totalPoisha?.let {
+                            formatTaka(it)
+                        } ?: "পণ্যের তথ্য পূরণ করুন",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
-
-            Spacer(Modifier.height(10.dp))
-
-            OutlinedTextField(
-                value = state.quantityText,
-                onValueChange = viewModel::onQuantityChanged,
-                label = { Text("পরিমাণ (পিস)") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            OutlinedTextField(
-                value = state.unitPriceText,
-                onValueChange = viewModel::onUnitPriceChanged,
-                label = { Text("প্রতি পিসের দাম (৳)") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
 
             Spacer(Modifier.height(14.dp))
 
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("মোট বিক্রির টাকা")
-                    Text(
-                        formatTaka(state.totalPoisha ?: 0L),
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
             Text("এখন কত টাকা আদায় হয়েছে?")
 
             OutlinedTextField(
                 value = state.receivedNowText,
                 onValueChange = viewModel::onReceivedNowChanged,
                 label = { Text("আদায়কৃত টাকা (৳)") },
-                placeholder = { Text("ফাঁকা রাখলে পুরো টাকা আদায় হয়েছে") },
+                placeholder = {
+                    Text("ফাঁকা রাখলে পুরো টাকা আদায় হয়েছে")
+                },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -604,13 +723,18 @@ private fun SaleEntryScreen(
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
-            Card(Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(Modifier.padding(16.dp)) {
                     Text("এখন বাকি থাকবে")
+
                     Text(
-                        formatTaka(state.creditPoisha ?: 0L),
+                        state.creditPoisha?.let {
+                            formatTaka(it)
+                        } ?: "—",
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -618,7 +742,8 @@ private fun SaleEntryScreen(
             }
 
             if ((state.creditPoisha ?: 0L) > 0L) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
+
                 Text("কাস্টমার নির্বাচন করুন")
 
                 OutlinedButton(
@@ -635,7 +760,9 @@ private fun SaleEntryScreen(
 
                 DropdownMenu(
                     expanded = customerMenu,
-                    onDismissRequest = { customerMenu = false }
+                    onDismissRequest = {
+                        customerMenu = false
+                    }
                 ) {
                     state.customers.forEach { customer ->
                         DropdownMenuItem(
@@ -649,7 +776,10 @@ private fun SaleEntryScreen(
                 }
 
                 if (state.customers.isEmpty()) {
-                    Text("আগে একজন কাস্টমার যোগ করুন।")
+                    Text(
+                        "বাকির বিক্রির জন্য আগে একজন কাস্টমার যোগ করুন।",
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
 
                 if (state.customerErrorRes != null) {
@@ -660,7 +790,8 @@ private fun SaleEntryScreen(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
+
             Text("পেমেন্ট পদ্ধতি")
 
             OutlinedButton(
@@ -672,7 +803,9 @@ private fun SaleEntryScreen(
 
             DropdownMenu(
                 expanded = paymentMenu,
-                onDismissRequest = { paymentMenu = false }
+                onDismissRequest = {
+                    paymentMenu = false
+                }
             ) {
                 PaymentMethod.values().forEach { method ->
                     DropdownMenuItem(
@@ -697,7 +830,7 @@ private fun SaleEntryScreen(
             if (state.formErrorRes != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "তথ্য সঠিক নয়। পরিমাণ ও দাম যাচাই করুন।",
+                    "তথ্য সঠিক নয়। পণ্য, পরিমাণ ও দাম যাচাই করুন।",
                     color = MaterialTheme.colorScheme.error
                 )
             }
@@ -718,15 +851,17 @@ private fun SaleEntryScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    if (state.isSaving)
+                    if (state.isSaving) {
                         "সংরক্ষণ হচ্ছে..."
-                    else
+                    } else {
                         "বিক্রি সংরক্ষণ করুন"
+                    }
                 )
             }
         }
     }
 }
+
 
 
 @OptIn(ExperimentalMaterial3Api::class)
