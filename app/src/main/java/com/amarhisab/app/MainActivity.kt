@@ -495,6 +495,7 @@ private fun SummaryCard(
 
 
 
+
 @Composable
 private fun SaleEntryScreen(
     viewModel: SaleFormViewModel,
@@ -506,292 +507,492 @@ private fun SaleEntryScreen(
     var customerMenu by remember { mutableStateOf(false) }
     var expandedProductIndex by remember { mutableStateOf<Int?>(null) }
 
+    val green = Color(0xFF087A45)
+    val paleGreen = Color(0xFFEAF8E9)
+    val borderColor = Color(0xFFDCE5DF)
+    val red = Color(0xFFD92323)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        OutlinedButton(onClick = onBack) {
-            Text("← ফিরে যান")
+        // Header
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xFF00613D)
+            ),
+            shape = MaterialTheme.shapes.large
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "←",
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium
+                )
+
+                Spacer(Modifier.width(14.dp))
+
+                Column {
+                    Text(
+                        "Amar Hisab",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Text(
+                        "আমার হিসাব",
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                Text(
+                    "নতুন বিক্রি",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
 
-        Text(
-            "বিক্রি যোগ করুন",
-            style = MaterialTheme.typography.headlineMedium
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text("← ফিরে যান", color = green)
+            }
+
+            Text(
+                "🛒 নতুন বিক্রি",
+                style = MaterialTheme.typography.headlineSmall
+            )
+        }
 
         if (state.isLoading) {
-            Spacer(Modifier.height(16.dp))
             CircularProgressIndicator()
-            Text("পণ্য লোড হচ্ছে...")
+            Text("তথ্য লোড হচ্ছে...")
         } else if (state.businessId == null) {
             Text("আগে ব্যবসা তৈরি করুন।")
         } else {
-            Spacer(Modifier.height(16.dp))
-
-            Text(
-                "পণ্যের তালিকা",
-                style = MaterialTheme.typography.titleLarge
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            state.saleLines.forEachIndexed { index, line ->
+            // Date and sale information
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
+                    modifier = Modifier.weight(1f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp, borderColor
+                    ),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
+                    )
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp)
+                    Column(Modifier.padding(12.dp)) {
+                        Text("📅 বিক্রির তারিখ")
+                        Text(
+                            state.selectedDate.toString(),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.weight(1f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp, borderColor
+                    ),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
+                    )
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("বিক্রির ধরন")
+                        Text(
+                            "নতুন বিক্রি",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Customer selector
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp, borderColor
+                ),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White
+                )
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        "👤 কাস্টমার নির্বাচন করুন",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+
+                    Spacer(Modifier.height(6.dp))
+
+                    OutlinedButton(
+                        onClick = { customerMenu = true },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
+                        Text(
+                            state.customers.firstOrNull {
+                                it.id == state.selectedCustomerId
+                            }?.name ?: "নগদ / কাস্টমার নির্বাচন"
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = customerMenu,
+                        onDismissRequest = { customerMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("কোনো কাস্টমার নয়") },
+                            onClick = {
+                                viewModel.onCustomerSelected(null)
+                                customerMenu = false
+                            }
+                        )
+
+                        state.customers.forEach { customer ->
+                            DropdownMenuItem(
+                                text = { Text(customer.name) },
+                                onClick = {
+                                    viewModel.onCustomerSelected(customer.id)
+                                    customerMenu = false
+                                }
+                            )
+                        }
+                    }
+
+                    Text(
+                        "নগদ বিক্রিতে কাস্টমার নির্বাচন বাধ্যতামূলক নয়।",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Product table
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp, borderColor
+                ),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White
+                )
+            ) {
+                Column(Modifier.padding(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "▣ পণ্যসমূহ",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = green
+                        )
+
+                        Spacer(Modifier.weight(1f))
+
+                        Text(
+                            "মোট ${state.saleLines.size}টি",
+                            color = green
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                            .background(
+                                paleGreen,
+                                MaterialTheme.shapes.small
+                            )
+                            .padding(7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("পণ্য", modifier = Modifier.weight(1.1f))
+                        Text("পরিমাণ", modifier = Modifier.weight(1.1f))
+                        Text("দাম", modifier = Modifier.weight(0.8f))
+                        Text("মোট", modifier = Modifier.weight(0.8f))
+                    }
+
+                    state.saleLines.forEachIndexed { index, line ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                "পণ্য ${index + 1}",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            TextButton(
-                                onClick = {
-                                    viewModel.removeProductLine(index)
-                                }
+                            Column(
+                                modifier = Modifier.weight(1.1f)
                             ) {
-                                Text(
-                                    "বাদ দিন",
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                expandedProductIndex = index
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = state.products.isNotEmpty()
-                        ) {
-                            Text(
-                                line.productName.ifBlank {
-                                    "পণ্য নির্বাচন করুন"
-                                }
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = expandedProductIndex == index,
-                            onDismissRequest = {
-                                expandedProductIndex = null
-                            }
-                        ) {
-                            state.products.forEach { product ->
-                                DropdownMenuItem(
-                                    text = { Text(product.name) },
+                                OutlinedButton(
                                     onClick = {
-                                        viewModel.onLineProductSelected(
-                                            index,
-                                            product.id
-                                        )
+                                        expandedProductIndex = index
+                                    },
+                                    contentPadding = PaddingValues(
+                                        horizontal = 5.dp,
+                                        vertical = 3.dp
+                                    )
+                                ) {
+                                    Text(
+                                        line.productName.ifBlank {
+                                            "নির্বাচন"
+                                        },
+                                        maxLines = 1
+                                    )
+                                }
+
+                                DropdownMenu(
+                                    expanded = expandedProductIndex == index,
+                                    onDismissRequest = {
                                         expandedProductIndex = null
                                     }
-                                )
+                                ) {
+                                    state.products.forEach { product ->
+                                        DropdownMenuItem(
+                                            text = { Text(product.name) },
+                                            onClick = {
+                                                viewModel.onLineProductSelected(
+                                                    index,
+                                                    product.id
+                                                )
+                                                expandedProductIndex = null
+                                            }
+                                        )
+                                    }
+                                }
                             }
-                        }
 
-                        if (line.productErrorRes != null) {
-                            Text(
-                                "পণ্য নির্বাচন করুন।",
-                                color = MaterialTheme.colorScheme.error
+                            Row(
+                                modifier = Modifier.weight(1.1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        val current =
+                                            line.quantityText.toBigDecimalOrNull()
+                                                ?: java.math.BigDecimal.ONE
+
+                                        val next = current.subtract(
+                                            java.math.BigDecimal.ONE
+                                        ).max(java.math.BigDecimal.ONE)
+
+                                        viewModel.onLineQuantityChanged(
+                                            index,
+                                            next.stripTrailingZeros().toPlainString()
+                                        )
+                                    },
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text("−", color = green)
+                                }
+
+                                Text(
+                                    line.quantityText.ifBlank { "0" },
+                                    maxLines = 1
+                                )
+
+                                TextButton(
+                                    onClick = {
+                                        val current =
+                                            line.quantityText.toBigDecimalOrNull()
+                                                ?: java.math.BigDecimal.ZERO
+
+                                        val next = current.add(
+                                            java.math.BigDecimal.ONE
+                                        )
+
+                                        viewModel.onLineQuantityChanged(
+                                            index,
+                                            next.stripTrailingZeros().toPlainString()
+                                        )
+                                    },
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text("+", color = green)
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = line.unitPriceText,
+                                onValueChange = {
+                                    viewModel.onLineUnitPriceChanged(index, it)
+                                },
+                                modifier = Modifier.weight(0.8f),
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodySmall,
+                                placeholder = { Text("৳") }
                             )
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-
-                        OutlinedTextField(
-                            value = line.quantityText,
-                            onValueChange = {
-                                viewModel.onLineQuantityChanged(index, it)
-                            },
-                            label = { Text("পরিমাণ") },
-                            placeholder = { Text("যেমন: ১০") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-
-                        if (line.quantityErrorRes != null) {
-                            Text(
-                                "পরিমাণ সঠিক নয়।",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-
-                        OutlinedTextField(
-                            value = line.unitPriceText,
-                            onValueChange = {
-                                viewModel.onLineUnitPriceChanged(index, it)
-                            },
-                            label = { Text("প্রতি পিসের দাম (৳)") },
-                            placeholder = { Text("যেমন: ১০") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-
-                        if (line.priceErrorRes != null) {
-                            Text(
-                                "দাম সঠিক নয়।",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("এই পণ্যের মোট")
 
                             Text(
                                 line.lineTotalPoisha?.let {
                                     formatTaka(it)
                                 } ?: "—",
-                                style = MaterialTheme.typography.titleMedium
+                                modifier = Modifier.weight(0.8f),
+                                color = green,
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    viewModel.removeProductLine(index)
+                                }
+                            ) {
+                                Text("🗑 বাদ দিন", color = red)
+                            }
+                        }
+
+                        HorizontalDivider(color = borderColor)
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = viewModel::addProductLine,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = state.saleLines.size < 100
+                    ) {
+                        Text(
+                            "⊕ পণ্য যোগ করুন",
+                            color = green
+                        )
+                    }
+
+                    if (state.products.isEmpty()) {
+                        Text("আগে পণ্য যোগ করুন।")
                     }
                 }
             }
 
-            OutlinedButton(
-                onClick = viewModel::addProductLine,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = state.saleLines.size < 100
-            ) {
-                Text("+ আরও পণ্য যোগ করুন")
-            }
+            Spacer(Modifier.height(12.dp))
 
-            if (state.products.isEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text("আগে পণ্য যোগ করুন।")
-            }
-
-            Spacer(Modifier.height(16.dp))
-
+            // Total sale
             Card(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = paleGreen
+                )
             ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("সর্বমোট বিক্রি")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "🛒 মোট বিক্রি",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+
+                    Spacer(Modifier.weight(1f))
 
                     Text(
                         state.totalPoisha?.let {
                             formatTaka(it)
-                        } ?: "পণ্যের তথ্য পূরণ করুন",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        } ?: "—",
+                        color = green,
+                        style = MaterialTheme.typography.headlineSmall
                     )
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
 
-            Text("এখন কত টাকা আদায় হয়েছে?")
-
-            OutlinedTextField(
-                value = state.receivedNowText,
-                onValueChange = viewModel::onReceivedNowChanged,
-                label = { Text("আদায়কৃত টাকা (৳)") },
-                placeholder = {
-                    Text("ফাঁকা রাখলে পুরো টাকা আদায় হয়েছে")
-                },
+            // Received and due
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Card(
+                    modifier = Modifier.weight(1f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp, borderColor
+                    ),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
+                    )
+                ) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("💵 আদায়কৃত টাকা (৳)")
+
+                        OutlinedTextField(
+                            value = state.receivedNowText,
+                            onValueChange = viewModel::onReceivedNowChanged,
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("৳") }
+                        )
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFFFFEAF0)
+                    )
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("🤲 বাকি টাকা")
+
+                        Text(
+                            state.creditPoisha?.let {
+                                formatTaka(it)
+                            } ?: "—",
+                            color = red,
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                    }
+                }
+            }
 
             if (state.receivedErrorRes != null) {
                 Text(
                     "আদায়কৃত টাকার পরিমাণ সঠিক নয়।",
-                    color = MaterialTheme.colorScheme.error
+                    color = red
+                )
+            }
+
+            if (state.creditPoisha != null &&
+                state.creditPoisha!! > 0L &&
+                state.customerErrorRes != null
+            ) {
+                Text(
+                    "বাকির বিক্রির জন্য কাস্টমার নির্বাচন করুন।",
+                    color = red
                 )
             }
 
             Spacer(Modifier.height(12.dp))
 
-            Card(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("এখন বাকি থাকবে")
-
-                    Text(
-                        state.creditPoisha?.let {
-                            formatTaka(it)
-                        } ?: "—",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-
-            if ((state.creditPoisha ?: 0L) > 0L) {
-                Spacer(Modifier.height(14.dp))
-
-                Text("কাস্টমার নির্বাচন করুন")
-
-                OutlinedButton(
-                    onClick = { customerMenu = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = state.customers.isNotEmpty()
-                ) {
-                    Text(
-                        state.customers.firstOrNull {
-                            it.id == state.selectedCustomerId
-                        }?.name ?: "কাস্টমার নির্বাচন করুন"
-                    )
-                }
-
-                DropdownMenu(
-                    expanded = customerMenu,
-                    onDismissRequest = {
-                        customerMenu = false
-                    }
-                ) {
-                    state.customers.forEach { customer ->
-                        DropdownMenuItem(
-                            text = { Text(customer.name) },
-                            onClick = {
-                                viewModel.onCustomerSelected(customer.id)
-                                customerMenu = false
-                            }
-                        )
-                    }
-                }
-
-                if (state.customers.isEmpty()) {
-                    Text(
-                        "বাকির বিক্রির জন্য আগে একজন কাস্টমার যোগ করুন।",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-
-                if (state.customerErrorRes != null) {
-                    Text(
-                        "বাকির বিক্রির জন্য কাস্টমার নির্বাচন করুন।",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
+            // Payment method
             Text("পেমেন্ট পদ্ধতি")
 
             OutlinedButton(
@@ -803,9 +1004,7 @@ private fun SaleEntryScreen(
 
             DropdownMenu(
                 expanded = paymentMenu,
-                onDismissRequest = {
-                    paymentMenu = false
-                }
+                onDismissRequest = { paymentMenu = false }
             ) {
                 PaymentMethod.values().forEach { method ->
                     DropdownMenuItem(
@@ -818,49 +1017,60 @@ private fun SaleEntryScreen(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
+            // Note
             OutlinedTextField(
                 value = state.noteText,
                 onValueChange = viewModel::onNoteChanged,
-                label = { Text("নোট (ঐচ্ছিক)") },
+                label = { Text("▤ নোট (ঐচ্ছিক)") },
+                placeholder = {
+                    Text("যেমন: নিয়মিত ক্রেতা, পরে টাকা দেবে...")
+                },
                 modifier = Modifier.fillMaxWidth()
             )
 
             if (state.formErrorRes != null) {
-                Spacer(Modifier.height(8.dp))
                 Text(
-                    "তথ্য সঠিক নয়। পণ্য, পরিমাণ ও দাম যাচাই করুন।",
-                    color = MaterialTheme.colorScheme.error
+                    "তথ্য যাচাই করুন। পণ্যের পরিমাণ ও দাম সঠিকভাবে দিন।",
+                    color = red
                 )
             }
 
             if (state.saved) {
-                Spacer(Modifier.height(8.dp))
                 Text(
                     "বিক্রির হিসাব সংরক্ষণ হয়েছে।",
-                    color = MaterialTheme.colorScheme.primary
+                    color = green
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
 
             Button(
                 onClick = viewModel::save,
                 enabled = state.canSave,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF008747)
+                )
             ) {
                 Text(
                     if (state.isSaving) {
                         "সংরক্ষণ হচ্ছে..."
                     } else {
-                        "বিক্রি সংরক্ষণ করুন"
-                    }
+                        "✓  বিক্রি সংরক্ষণ করুন"
+                    },
+                    style = MaterialTheme.typography.titleLarge
                 )
             }
+
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
+
 
 
 
