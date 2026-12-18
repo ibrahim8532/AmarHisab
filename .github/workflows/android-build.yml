@@ -50,7 +50,7 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         run: gradle --no-daemon :app:assembleDebug --stacktrace
 
-              - name: Verify APK Signature
+      - name: Verify APK Signature
         run: |
           APK_FILE="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK_FILE"
