@@ -16,6 +16,34 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * One product line in a sale.
+ * All money values are in poisha.
+ */
+data class SaleLineInput(
+    val productId: Long,
+    val quantityMilli: Long,
+    val unitPricePoisha: Long
+)
+
+/**
+ * Input for a sale containing one or more products.
+ */
+data class MultiSaleInput(
+    val items: List<SaleLineInput>,
+    val transactionDate: Long,
+    val requestId: String,
+    val receivedNowPoisha: Long? = null,
+    val creditDueDate: Long? = null,
+    val categoryId: Long? = null,
+    val customerId: Long? = null,
+    val paymentMethod: PaymentMethod = PaymentMethod.CASH,
+    val note: String? = null
+)
+
+/**
+ * Kept for compatibility with existing single-product callers.
+ */
 data class SaleInput(
     val productId: Long,
     val quantityMilli: Long,
@@ -68,64 +96,128 @@ class SaleRepository(
             endMillis
         )
 
-    // ---------- Add ----------
+    // ---------- Backward-compatible single-product sale ----------
 
     suspend fun addSale(
         businessId: Long,
         input: SaleInput
+    ): RepoResult<SaleResult> =
+        addSale(
+            businessId,
+            MultiSaleInput(
+                items = listOf(
+                    SaleLineInput(
+                        productId = input.productId,
+                        quantityMilli = input.quantityMilli,
+                        unitPricePoisha = input.unitPricePoisha
+                    )
+                ),
+                transactionDate = input.transactionDate,
+                requestId = input.requestId,
+                receivedNowPoisha = input.receivedNowPoisha,
+                creditDueDate = input.creditDueDate,
+                categoryId = input.categoryId,
+                customerId = input.customerId,
+                paymentMethod = input.paymentMethod,
+                note = input.note
+            )
+        )
+
+    // ---------- Multiple-product sale ----------
+
+    suspend fun addSale(
+        businessId: Long,
+        input: MultiSaleInput
     ): RepoResult<SaleResult> = repoCall(ioDispatcher) {
 
         val requestId = input.requestId.trim()
 
-        if (requestId.isEmpty() || requestId.length > MAX_REQUEST_ID_LENGTH) {
+        if (
+            requestId.isEmpty() ||
+            requestId.length > MAX_REQUEST_ID_LENGTH
+        ) {
             return@repoCall RepoResult.Failure(RepoError.Unexpected)
         }
 
-        if (
-            input.quantityMilli <= 0L ||
-            input.quantityMilli > MAX_QUANTITY_MILLI
-        ) {
+        if (input.items.isEmpty()) {
             return@repoCall outOfRange()
         }
 
-        val unitPrice = Validators.positiveAmount(input.unitPricePoisha)
-            .getOrElse { return@repoCall it }
-
-        val total = Quantity.lineTotalPoisha(
-            unitPrice,
-            input.quantityMilli
-        ) ?: return@repoCall outOfRange()
-
-        Validators.positiveAmount(total)
-            .getOrElse { return@repoCall it }
-
-        val received = input.receivedNowPoisha ?: total
-
-        if (received < 0L || received > total) {
+        if (input.items.size > MAX_SALE_ITEMS) {
             return@repoCall outOfRange()
         }
-
-        val credit = Money.subtract(total, received)
 
         val creditDueDate = Validators.optionalDate(
             ValidationField.DUE_DATE,
             input.creditDueDate
         ).getOrElse { return@repoCall it }
 
-        val creditCustomerId: Long? = if (credit > 0L) {
-            input.customerId ?: return@repoCall RepoResult.Failure(
-                RepoError.Validation(
-                    ValidationField.CUSTOMER,
-                    ValidationProblem.REQUIRED
-                )
-            )
-        } else {
-            null
+        /*
+         * Validate every line and calculate the total.
+         * Product existence and unit are checked again inside the DB transaction.
+         */
+        var totalPoisha = 0L
+
+        for (item in input.items) {
+
+            if (
+                item.quantityMilli <= 0L ||
+                item.quantityMilli > MAX_QUANTITY_MILLI
+            ) {
+                return@repoCall outOfRange()
+            }
+
+            val price = Validators.positiveAmount(
+                item.unitPricePoisha
+            ).getOrElse { return@repoCall it }
+
+            val lineTotal = Quantity.lineTotalPoisha(
+                price,
+                item.quantityMilli
+            ) ?: return@repoCall outOfRange()
+
+            if (
+                lineTotal <= 0L ||
+                lineTotal > Validators.MAX_AMOUNT_POISHA - totalPoisha
+            ) {
+                return@repoCall outOfRange()
+            }
+
+            totalPoisha += lineTotal
         }
+
+        Validators.positiveAmount(totalPoisha)
+            .getOrElse { return@repoCall it }
+
+        val received = input.receivedNowPoisha ?: totalPoisha
+
+        if (received < 0L || received > totalPoisha) {
+            return@repoCall outOfRange()
+        }
+
+        val credit = Money.subtract(totalPoisha, received)
+
+        val creditCustomerId: Long? =
+            if (credit > 0L) {
+                input.customerId ?: return@repoCall RepoResult.Failure(
+                    RepoError.Validation(
+                        ValidationField.CUSTOMER,
+                        ValidationProblem.REQUIRED
+                    )
+                )
+            } else {
+                null
+            }
 
         database.withTransaction<RepoResult<SaleResult>> {
 
-            if (transactionDao.countByRequestId(businessId, requestId) > 0) {
+            // Prevent duplicate saves.
+            if (
+                transactionDao.countByRequestId(
+                    businessId,
+                    requestId
+                ) > 0
+            ) {
                 return@withTransaction RepoResult.Failure(
                     RepoError.Blocked(
                         BlockReason.TRANSACTION_ALREADY_SAVED
@@ -133,31 +225,52 @@ class SaleRepository(
                 )
             }
 
-            val product = productDao.getById(
-                businessId,
-                input.productId
-            )
+            /*
+             * Load and validate all products before creating the transaction.
+             */
+            val products = mutableListOf<com.amarhisab.app.data.models.Product>()
+            val lineTotals = mutableListOf<Long>()
 
-            if (product == null || product.isDeleted) {
-                return@withTransaction RepoResult.Failure(
-                    RepoError.NotFound
+            for (item in input.items) {
+
+                val product = productDao.getById(
+                    businessId,
+                    item.productId
                 )
-            }
 
-            if (!product.unit.accepts(input.quantityMilli)) {
-                return@withTransaction RepoResult.Failure(
-                    RepoError.Validation(
-                        ValidationField.AMOUNT,
-                        ValidationProblem.INVALID
+                if (product == null || product.isDeleted) {
+                    return@withTransaction RepoResult.Failure(
+                        RepoError.NotFound
                     )
-                )
+                }
+
+                if (!product.unit.accepts(item.quantityMilli)) {
+                    return@withTransaction RepoResult.Failure(
+                        RepoError.Validation(
+                            ValidationField.AMOUNT,
+                            ValidationProblem.INVALID
+                        )
+                    )
+                }
+
+                val lineTotal = Quantity.lineTotalPoisha(
+                    item.unitPricePoisha,
+                    item.quantityMilli
+                ) ?: return@withTransaction outOfRange()
+
+                products.add(product)
+                lineTotals.add(lineTotal)
             }
 
+            /*
+             * One income transaction for the complete sale.
+             * All sale items will be linked to this transaction.
+             */
             val income = transactionRepository.addWithinTransaction(
                 businessId = businessId,
                 type = TransactionType.INCOME,
                 input = TransactionInput(
-                    amountPoisha = total,
+                    amountPoisha = totalPoisha,
                     transactionDate = input.transactionDate,
                     categoryId = input.categoryId,
                     customerId = input.customerId,
@@ -178,43 +291,57 @@ class SaleRepository(
 
             val now = clock.nowMillis()
 
-            val dueId: Long? = if (creditCustomerId != null) {
-                dueDao.insert(
-                    DueRecord(
+            /*
+             * Create one due for the unpaid part of the complete sale.
+             * A fully paid sale creates no due.
+             */
+            val dueId: Long? =
+                if (creditCustomerId != null) {
+                    dueDao.insert(
+                        DueRecord(
+                            businessId = businessId,
+                            direction = DueDirection.RECEIVABLE,
+                            kind = DueKind.DUE,
+                            customerId = creditCustomerId,
+                            partyName = "",
+                            principalPoisha = credit,
+                            issueDate = input.transactionDate,
+                            dueDate = creditDueDate,
+                            createdAt = now,
+                            updatedAt = now,
+                            transactionId = transactionId
+                        )
+                    )
+                } else {
+                    null
+                }
+
+            /*
+             * Save every product line under the same transaction.
+             */
+            for (index in input.items.indices) {
+
+                val item = input.items[index]
+                val product = products[index]
+
+                saleItemDao.insert(
+                    SaleItem(
                         businessId = businessId,
-                        direction = DueDirection.RECEIVABLE,
-                        kind = DueKind.DUE,
-                        customerId = creditCustomerId,
-                        partyName = "",
-                        principalPoisha = credit,
-                        issueDate = input.transactionDate,
-                        dueDate = creditDueDate,
-                        createdAt = now,
-                        updatedAt = now,
-                        transactionId = transactionId
+                        transactionId = transactionId,
+                        productId = product.id,
+                        productName = product.name,
+                        unit = product.unit,
+                        quantityMilli = item.quantityMilli,
+                        unitPricePoisha = item.unitPricePoisha,
+                        createdAt = now
                     )
                 )
-            } else {
-                null
             }
-
-            saleItemDao.insert(
-                SaleItem(
-                    businessId = businessId,
-                    transactionId = transactionId,
-                    productId = product.id,
-                    productName = product.name,
-                    unit = product.unit,
-                    quantityMilli = input.quantityMilli,
-                    unitPricePoisha = unitPrice,
-                    createdAt = now
-                )
-            )
 
             RepoResult.Success(
                 SaleResult(
                     transactionId = transactionId,
-                    totalPoisha = total,
+                    totalPoisha = totalPoisha,
                     receivedNowPoisha = received,
                     creditPoisha = credit,
                     dueId = dueId
@@ -236,5 +363,6 @@ class SaleRepository(
     private companion object {
         const val MAX_QUANTITY_MILLI = 9_999_999_999L
         const val MAX_REQUEST_ID_LENGTH = 64
+        const val MAX_SALE_ITEMS = 100
     }
 }
