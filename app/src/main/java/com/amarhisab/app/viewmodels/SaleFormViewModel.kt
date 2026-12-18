@@ -122,7 +122,7 @@ class SaleFormViewModel(
     appSettingsRepository: AppSettingsRepository,
     productRepository: ProductRepository,
     categoryRepository: CategoryRepository,
-    customerRepository: CustomerRepository,
+    private val customerRepository: CustomerRepository,
     private val saleRepository: SaleRepository,
     private val clock: AppClock = AppClock.System
 ) : ViewModel() {
@@ -481,7 +481,39 @@ class SaleFormViewModel(
             it.copy(customerId = customerId, customerErrorRes = null)
         }
     }
+fun addCustomer(
+    name: String,
+    phone: String,
+    address: String,
+    onComplete: (Boolean) -> Unit
+) {
+    val businessId = uiState.value.businessId
 
+    if (businessId == null) {
+        onComplete(false)
+        return
+    }
+
+    viewModelScope.launch {
+        when (
+            val result = customerRepository.addCustomer(
+                businessId = businessId,
+                name = name,
+                phone = phone,
+                address = address
+            )
+        ) {
+            is RepoResult.Success -> {
+                onCustomerSelected(result.value)
+                onComplete(true)
+            }
+
+            is RepoResult.Failure -> {
+                onComplete(false)
+            }
+        }
+    }
+}
     fun onNoteChanged(text: String) {
         form.update {
             it.copy(noteText = text.take(Validators.MAX_NOTES_LENGTH))
