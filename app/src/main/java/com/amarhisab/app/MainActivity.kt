@@ -1538,3 +1538,52 @@ private fun formatDate(millis: Long): String {
         Locale("bn", "BD")
     ).format(Date(millis))
 }
+@Composable
+private fun MenuHubScreen(
+    onBack: () -> Unit,
+    onHistory: () -> Unit,
+    onCustomerDues: () -> Unit,
+    onSupplierDues: () -> Unit,
+    onReports: () -> Unit,
+    onCashbook: () -> Unit,
+    onProducts: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        OutlinedButton(onClick = onBack) {
+            Text("← হোমে ফিরে যান")
+        }
+
+        Text(
+            "মেনু",
+            style = MaterialTheme.typography.headlineMedium
+        )
+
+        val items = listOf(
+            "বিক্রির ইতিহাস" to onHistory,
+            "কাস্টমার পাওনা" to onCustomerDues,
+            "সাপ্লায়ার দেনা" to onSupplierDues,
+            "রিপোর্ট" to onReports,
+            "ক্যাশবুক" to onCashbook,
+            "পণ্য ও স্টক" to onProducts
+        )
+
+        items.forEach { (title, action) ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = action
+            ) {
+                Text(
+                    title,
+                    modifier = Modifier.padding(20.dp),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+        }
+    }
+}
