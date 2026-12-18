@@ -1,6 +1,8 @@
 
 package com.amarhisab.app
 
+import androidx.compose.foundation.background
+
 import android.os.Bundle
 import android.content.Intent
 import androidx.appcompat.app.AlertDialog
