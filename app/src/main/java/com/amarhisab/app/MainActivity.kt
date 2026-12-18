@@ -688,6 +688,24 @@ var customerSaving by remember { mutableStateOf(false) }
                         }
                     }
 
+                    Spacer(Modifier.height(8.dp))
+
+Button(
+    onClick = {
+        newCustomerName = ""
+        newCustomerPhone = ""
+        newCustomerAddress = ""
+        customerSaveError = false
+        showAddCustomer = true
+    },
+    modifier = Modifier.fillMaxWidth(),
+    colors = ButtonDefaults.buttonColors(
+        containerColor = green
+    )
+) {
+    Text("+ নতুন কাস্টমার যোগ করুন")
+}
+
                     Text(
                         "নগদ বিক্রিতে কাস্টমার নির্বাচন বাধ্যতামূলক নয়।",
                         style = MaterialTheme.typography.bodySmall,
