@@ -467,10 +467,11 @@ onShowMenu: () -> Unit
                 label = { Text("রিপোর্ট") }
             )
             NavigationBarItem(
-                selected = false,
-                onClick = onShowHistory,
-                icon = { Text("☰") },
-                label = { Text("মেনু") }
+    selected = false,
+    onClick = onShowMenu,
+    icon = { Text("☰") },
+    label = { Text("মেনু") }
+)
             )
         }
     }
