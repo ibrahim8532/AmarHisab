@@ -509,6 +509,13 @@ private fun SaleEntryScreen(
     var customerMenu by remember { mutableStateOf(false) }
     var expandedProductIndex by remember { mutableStateOf<Int?>(null) }
 
+    var showAddCustomer by remember { mutableStateOf(false) }
+var newCustomerName by remember { mutableStateOf("") }
+var newCustomerPhone by remember { mutableStateOf("") }
+var newCustomerAddress by remember { mutableStateOf("") }
+var customerSaveError by remember { mutableStateOf(false) }
+var customerSaving by remember { mutableStateOf(false) }
+
     val green = Color(0xFF087A45)
     val paleGreen = Color(0xFFEAF8E9)
     val borderColor = Color(0xFFDCE5DF)
