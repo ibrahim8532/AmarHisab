@@ -1072,7 +1072,7 @@ private fun SaleEntryScreen(
         }
     }
 }
-}
+
 
 
 
