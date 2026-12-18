@@ -1,3 +1,4 @@
+
 package com.amarhisab.app.viewmodels
 
 import androidx.lifecycle.ViewModel
@@ -14,10 +15,11 @@ import com.amarhisab.app.data.repositories.AppSettingsRepository
 import com.amarhisab.app.data.repositories.BlockReason
 import com.amarhisab.app.data.repositories.CategoryRepository
 import com.amarhisab.app.data.repositories.CustomerRepository
+import com.amarhisab.app.data.repositories.MultiSaleInput
 import com.amarhisab.app.data.repositories.ProductRepository
 import com.amarhisab.app.data.repositories.RepoError
 import com.amarhisab.app.data.repositories.RepoResult
-import com.amarhisab.app.data.repositories.SaleInput
+import com.amarhisab.app.data.repositories.SaleLineInput
 import com.amarhisab.app.data.repositories.SaleRepository
 import com.amarhisab.app.data.repositories.ValidationField
 import com.amarhisab.app.data.repositories.Validators
@@ -42,8 +44,23 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Everything the sale (add income) form shows. All money is Long poisha.
- * Fields ending in ErrorRes hold a string resource id, or null when there is no error.
+ * One editable product row in the sale form.
+ */
+data class SaleLineUiState(
+    val productId: Long? = null,
+    val productName: String = "",
+    val unit: ProductUnit? = null,
+    val quantityText: String = "",
+    val unitPriceText: String = "",
+    val lineTotalPoisha: Long? = null,
+    val productErrorRes: Int? = null,
+    val quantityErrorRes: Int? = null,
+    val priceErrorRes: Int? = null
+)
+
+/**
+ * Everything displayed by the sale form.
+ * All money values are Long poisha.
  */
 data class SaleFormUiState(
     val isLoading: Boolean = true,
@@ -51,61 +68,55 @@ data class SaleFormUiState(
     val products: List<Product> = emptyList(),
     val categories: List<IncomeCategory> = emptyList(),
     val customers: List<Customer> = emptyList(),
+
+    // Multiple product rows
+    val saleLines: List<SaleLineUiState> = emptyList(),
+
+    // Backward-compatible fields for the existing single-product screen
     val selectedProductId: Long? = null,
-    /** Unit of the selected product (to show next to the quantity and price). */
     val selectedUnit: ProductUnit? = null,
     val quantityText: String = "",
     val unitPriceText: String = "",
-    /** Quantity x price, or null while either of them is empty or not valid. */
+
+    // Totals
     val totalPoisha: Long? = null,
-    /** What the user typed for "received now". Empty means the full amount was received. */
     val receivedNowText: String = "",
-    /**
-     * The part of the total that is on credit (total minus received now), or null while
-     * the total or the received amount is not known or not valid. 0 means no credit.
-     */
     val creditPoisha: Long? = null,
+
     val creditDueDate: LocalDate? = null,
     val selectedDate: LocalDate = LocalDate.now(),
     val paymentMethod: PaymentMethod = PaymentMethod.CASH,
     val selectedCategoryId: Long? = null,
     val selectedCustomerId: Long? = null,
     val noteText: String = "",
+
     val productErrorRes: Int? = null,
     val quantityErrorRes: Int? = null,
     val priceErrorRes: Int? = null,
     val receivedErrorRes: Int? = null,
     val customerErrorRes: Int? = null,
     val noteErrorRes: Int? = null,
-    /** Any other problem (date, amount too large, product gone...). */
     val formErrorRes: Int? = null,
+
     val isSaving: Boolean = false,
-    /** True after the sale was saved. The screen shows a message and goes back. */
     val saved: Boolean = false
 ) {
     val canSave: Boolean
         get() = !isLoading && businessId != null && !isSaving && !saved
 
-    /** The date picker works in UTC midnight milliseconds. */
     val datePickerMillis: Long
-        get() = selectedDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        get() = selectedDate.atStartOfDay(ZoneOffset.UTC)
+            .toInstant().toEpochMilli()
 
-    /** Same for the credit due date, or null when none is chosen. */
     val creditDueDatePickerMillis: Long?
-        get() = creditDueDate?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+        get() = creditDueDate
+            ?.atStartOfDay(ZoneOffset.UTC)
+            ?.toInstant()
+            ?.toEpochMilli()
 }
 
 /**
- * ViewModel of the sale form. It holds no Context. Database work happens inside the
- * repositories (on the IO dispatcher), never on the main thread.
- *
- * Lists (products, income categories, customers) always belong to the active
- * business and switch automatically if the active business changes.
- *
- * Save-once protection: [requestId] is created when this ViewModel is created and is
- * used for every save attempt, so a double tap or a retry can never create a second
- * sale. Scope this ViewModel to the form's own navigation entry, so that each time the
- * form is opened for a new sale it gets a new ViewModel and therefore a new requestId.
+ * ViewModel for a sale containing one or more products.
  */
 class SaleFormViewModel(
     appSettingsRepository: AppSettingsRepository,
@@ -116,7 +127,7 @@ class SaleFormViewModel(
     private val clock: AppClock = AppClock.System
 ) : ViewModel() {
 
-    private val requestId: String = UUID.randomUUID().toString()
+    private val requestId = UUID.randomUUID().toString()
 
     private class Lists(
         val business: Business?,
@@ -125,23 +136,22 @@ class SaleFormViewModel(
         val customers: List<Customer>
     )
 
-    /** What the user typed or chose. Lists and totals are added in [uiState]. */
-    private data class FormInput(
-        val selectedProductId: Long? = null,
+    private data class LineDraft(
+        val productId: Long? = null,
         val quantityText: String = "",
-        val unitPriceText: String = "",
+        val unitPriceText: String = ""
+    )
+
+    private data class FormInput(
+        val lines: List<LineDraft> = emptyList(),
         val receivedNowText: String = "",
         val creditDueDate: LocalDate? = null,
         val selectedDate: LocalDate,
         val paymentMethod: PaymentMethod = PaymentMethod.CASH,
         val categoryId: Long? = null,
-        /** False until the user picks a category, so the first one is pre-selected. */
         val categoryTouched: Boolean = false,
         val customerId: Long? = null,
         val noteText: String = "",
-        val productErrorRes: Int? = null,
-        val quantityErrorRes: Int? = null,
-        val priceErrorRes: Int? = null,
         val receivedErrorRes: Int? = null,
         val customerErrorRes: Int? = null,
         val noteErrorRes: Int? = null,
@@ -150,14 +160,23 @@ class SaleFormViewModel(
         val saved: Boolean = false
     )
 
-    private val form = MutableStateFlow(FormInput(selectedDate = today()))
+    private val form = MutableStateFlow(
+        FormInput(selectedDate = today())
+    )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val listsFlow: Flow<Lists> =
         appSettingsRepository.observeActiveBusiness()
             .flatMapLatest<Business?, Lists> { business ->
                 if (business == null) {
-                    flowOf(Lists(null, emptyList(), emptyList(), emptyList()))
+                    flowOf(
+                        Lists(
+                            null,
+                            emptyList(),
+                            emptyList(),
+                            emptyList()
+                        )
+                    )
                 } else {
                     combine(
                         productRepository.observeProducts(business.id),
@@ -171,20 +190,82 @@ class SaleFormViewModel(
 
     val uiState: StateFlow<SaleFormUiState> =
         combine(listsFlow, form) { lists, input ->
-            // A chosen id only counts while it is still in the list (for example a
-            // product deleted while the form is open is dropped).
-            val product = input.selectedProductId
-                ?.let { id -> lists.products.firstOrNull { it.id == id } }
-            val categoryId = if (input.categoryTouched) {
-                input.categoryId?.takeIf { id -> lists.categories.any { it.id == id } }
-            } else {
-                lists.categories.firstOrNull()?.id
-            }
-            val customerId = input.customerId
-                ?.takeIf { id -> lists.customers.any { it.id == id } }
 
-            val total = computeTotal(input.quantityText, input.unitPriceText, product?.unit)
-            val credit = computeCredit(total, input.receivedNowText)
+            val saleLines = input.lines.map { line ->
+                val product = line.productId
+                    ?.let { id ->
+                        lists.products.firstOrNull { it.id == id }
+                    }
+
+                val quantity = Quantity.parse(line.quantityText)
+                    ?.takeIf { product == null || product.unit.accepts(it) }
+
+                val price = Validators.amountText(
+                    line.unitPriceText
+                ).getOrNull()
+
+                val lineTotal =
+                    if (quantity != null && price != null) {
+                        Quantity.lineTotalPoisha(price, quantity)
+                    } else {
+                        null
+                    }
+
+                SaleLineUiState(
+                    productId = product?.id,
+                    productName = product?.name.orEmpty(),
+                    unit = product?.unit,
+                    quantityText = line.quantityText,
+                    unitPriceText = line.unitPriceText,
+                    lineTotalPoisha = lineTotal,
+                    productErrorRes =
+                        if (line.productId != null && product == null) {
+                            R.string.error_select_product
+                        } else null,
+                    quantityErrorRes =
+                        if (line.quantityText.isNotBlank() && quantity == null) {
+                            R.string.error_quantity_invalid
+                        } else null,
+                    priceErrorRes =
+                        if (line.unitPriceText.isNotBlank() && price == null) {
+                            R.string.error_price_invalid
+                        } else null
+                )
+            }
+
+            var total = 0L
+            var totalValid = saleLines.isNotEmpty()
+
+            for (line in saleLines) {
+                val amount = line.lineTotalPoisha
+                if (amount == null || amount <= 0L ||
+                    amount > Validators.MAX_AMOUNT_POISHA - total
+                ) {
+                    totalValid = false
+                    break
+                }
+                total += amount
+            }
+
+            val totalPoisha = if (totalValid) total else null
+            val credit = computeCredit(totalPoisha, input.receivedNowText)
+
+            val firstLine = saleLines.firstOrNull()
+            val firstProduct = firstLine?.productId
+                ?.let { id -> lists.products.firstOrNull { it.id == id } }
+
+            val categoryId =
+                if (input.categoryTouched) {
+                    input.categoryId?.takeIf { id ->
+                        lists.categories.any { it.id == id }
+                    }
+                } else {
+                    lists.categories.firstOrNull()?.id
+                }
+
+            val customerId = input.customerId?.takeIf { id ->
+                lists.customers.any { it.id == id }
+            }
 
             SaleFormUiState(
                 isLoading = false,
@@ -192,26 +273,29 @@ class SaleFormViewModel(
                 products = lists.products,
                 categories = lists.categories,
                 customers = lists.customers,
-                selectedProductId = product?.id,
-                selectedUnit = product?.unit,
-                quantityText = input.quantityText,
-                unitPriceText = input.unitPriceText,
-                totalPoisha = total,
+                saleLines = saleLines,
+
+                selectedProductId = firstProduct?.id,
+                selectedUnit = firstProduct?.unit,
+                quantityText = firstLine?.quantityText.orEmpty(),
+                unitPriceText = firstLine?.unitPriceText.orEmpty(),
+
+                totalPoisha = totalPoisha,
                 receivedNowText = input.receivedNowText,
                 creditPoisha = credit,
+
                 creditDueDate = input.creditDueDate,
                 selectedDate = input.selectedDate,
                 paymentMethod = input.paymentMethod,
                 selectedCategoryId = categoryId,
                 selectedCustomerId = customerId,
                 noteText = input.noteText,
-                productErrorRes = input.productErrorRes,
-                quantityErrorRes = input.quantityErrorRes,
-                priceErrorRes = input.priceErrorRes,
+
                 receivedErrorRes = input.receivedErrorRes,
                 customerErrorRes = input.customerErrorRes,
                 noteErrorRes = input.noteErrorRes,
                 formErrorRes = input.formErrorRes,
+
                 isSaving = input.isSaving,
                 saved = input.saved
             )
@@ -221,49 +305,138 @@ class SaleFormViewModel(
             initialValue = SaleFormUiState()
         )
 
-    // ---------- Form events ----------
+    // ---------------------------------------------------------
+    // Multiple product row events
+    // ---------------------------------------------------------
 
-    /** Picks a product. If it has a usual price, the price field is filled with it. */
-    fun onProductSelected(productId: Long) {
-        val product = uiState.value.products.firstOrNull { it.id == productId } ?: return
-        val usualPrice = product.defaultUnitPricePoisha
-        form.update { f ->
-            f.copy(
-                selectedProductId = productId,
-                productErrorRes = null,
-                quantityErrorRes = null,
-                formErrorRes = null,
-                unitPriceText = if (usualPrice != null) {
-                    Money.toBigDecimal(usualPrice).stripTrailingZeros().toPlainString()
-                } else {
-                    f.unitPriceText
-                },
-                priceErrorRes = if (usualPrice != null) null else f.priceErrorRes
+    /** Adds a blank product row. */
+    fun addProductLine() {
+        form.update { current ->
+            if (current.lines.size >= MAX_SALE_ITEMS) {
+                current.copy(formErrorRes = R.string.error_out_of_range)
+            } else {
+                current.copy(
+                    lines = current.lines + LineDraft(),
+                    formErrorRes = null
+                )
+            }
+        }
+    }
+
+    /** Selects a product for a specific row. */
+    fun onLineProductSelected(index: Int, productId: Long) {
+        val product = uiState.value.products
+            .firstOrNull { it.id == productId } ?: return
+
+        form.update { current ->
+            val lines = current.lines.toMutableList()
+            if (index !in lines.indices) return@update current
+
+            val old = lines[index]
+            val usualPrice = product.defaultUnitPricePoisha
+
+            lines[index] = old.copy(
+                productId = productId,
+                unitPriceText = usualPrice?.let {
+                    Money.toBigDecimal(it)
+                        .stripTrailingZeros()
+                        .toPlainString()
+                } ?: old.unitPriceText
             )
+
+            current.copy(lines = lines, formErrorRes = null)
+        }
+    }
+
+    fun onLineQuantityChanged(index: Int, text: String) {
+        updateLine(index) {
+            it.copy(quantityText = text.take(MAX_INPUT_LENGTH))
+        }
+    }
+
+    fun onLineUnitPriceChanged(index: Int, text: String) {
+        updateLine(index) {
+            it.copy(unitPriceText = text.take(MAX_INPUT_LENGTH))
+        }
+    }
+
+    /** Removes a product row. */
+    fun removeProductLine(index: Int) {
+        form.update { current ->
+            if (index !in current.lines.indices) {
+                current
+            } else {
+                current.copy(
+                    lines = current.lines.filterIndexed { i, _ -> i != index },
+                    formErrorRes = null
+                )
+            }
+        }
+    }
+
+    private fun updateLine(
+        index: Int,
+        transform: (LineDraft) -> LineDraft
+    ) {
+        form.update { current ->
+            if (index !in current.lines.indices) {
+                current
+            } else {
+                val lines = current.lines.toMutableList()
+                lines[index] = transform(lines[index])
+                current.copy(lines = lines, formErrorRes = null)
+            }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Backward-compatible single-product screen events
+    // ---------------------------------------------------------
+
+    fun onProductSelected(productId: Long) {
+        val product = uiState.value.products
+            .firstOrNull { it.id == productId } ?: return
+
+        form.update { current ->
+            val lines = current.lines.toMutableList()
+            val usualPrice = product.defaultUnitPricePoisha
+                ?.let {
+                    Money.toBigDecimal(it)
+                        .stripTrailingZeros()
+                        .toPlainString()
+                }
+
+            val newLine = LineDraft(
+                productId = productId,
+                quantityText = lines.firstOrNull()?.quantityText.orEmpty(),
+                unitPriceText = usualPrice
+                    ?: lines.firstOrNull()?.unitPriceText.orEmpty()
+            )
+
+            if (lines.isEmpty()) {
+                lines.add(newLine)
+            } else {
+                lines[0] = newLine
+            }
+
+            current.copy(lines = lines, formErrorRes = null)
         }
     }
 
     fun onQuantityChanged(text: String) {
-        form.update {
-            it.copy(
-                quantityText = text.take(MAX_INPUT_LENGTH),
-                quantityErrorRes = null,
-                formErrorRes = null
-            )
-        }
+        if (form.value.lines.isEmpty()) addProductLine()
+        onLineQuantityChanged(0, text)
     }
 
     fun onUnitPriceChanged(text: String) {
-        form.update {
-            it.copy(
-                unitPriceText = text.take(MAX_INPUT_LENGTH),
-                priceErrorRes = null,
-                formErrorRes = null
-            )
-        }
+        if (form.value.lines.isEmpty()) addProductLine()
+        onLineUnitPriceChanged(0, text)
     }
 
-    /** What was received now. Empty text means the full amount was received. */
+    // ---------------------------------------------------------
+    // Other form events
+    // ---------------------------------------------------------
+
     fun onReceivedNowChanged(text: String) {
         form.update {
             it.copy(
@@ -275,17 +448,20 @@ class SaleFormViewModel(
         }
     }
 
-    /** [utcMillis] comes from the Material 3 date picker (UTC midnight of the chosen day). */
     fun onDateSelected(utcMillis: Long?) {
         if (utcMillis == null) return
-        val date = Instant.ofEpochMilli(utcMillis).atZone(ZoneOffset.UTC).toLocalDate()
+        val date = Instant.ofEpochMilli(utcMillis)
+            .atZone(ZoneOffset.UTC)
+            .toLocalDate()
+
         form.update { it.copy(selectedDate = date, formErrorRes = null) }
     }
 
-    /** Pass null to remove the credit due date. */
     fun onCreditDueDateSelected(utcMillis: Long?) {
         val date = utcMillis?.let {
-            Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+            Instant.ofEpochMilli(it)
+                .atZone(ZoneOffset.UTC)
+                .toLocalDate()
         }
         form.update { it.copy(creditDueDate = date, formErrorRes = null) }
     }
@@ -294,32 +470,28 @@ class SaleFormViewModel(
         form.update { it.copy(paymentMethod = method) }
     }
 
-    /** Pass null for "no category". */
     fun onCategorySelected(categoryId: Long?) {
-        form.update { it.copy(categoryId = categoryId, categoryTouched = true) }
+        form.update {
+            it.copy(categoryId = categoryId, categoryTouched = true)
+        }
     }
 
-    /** Pass null for "no customer". A customer is required when part of the sale is on credit. */
     fun onCustomerSelected(customerId: Long?) {
-        form.update { it.copy(customerId = customerId, customerErrorRes = null) }
+        form.update {
+            it.copy(customerId = customerId, customerErrorRes = null)
+        }
     }
 
     fun onNoteChanged(text: String) {
         form.update {
-            it.copy(
-                noteText = text.take(Validators.MAX_NOTES_LENGTH),
-                noteErrorRes = null
-            )
+            it.copy(noteText = text.take(Validators.MAX_NOTES_LENGTH))
         }
     }
 
-    // ---------- Save ----------
+    // ---------------------------------------------------------
+    // Save
+    // ---------------------------------------------------------
 
-    /**
-     * Checks the form and saves the sale. A second tap while saving is ignored, and the
-     * same requestId is used every time, so the sale can only be saved once.
-     * Field problems show under their field; other problems show in formErrorRes.
-     */
     fun save() {
         val current = form.value
         if (current.isSaving || current.saved) return
@@ -327,65 +499,87 @@ class SaleFormViewModel(
         val state = uiState.value
         val businessId = state.businessId ?: return
 
-        val productId = state.selectedProductId
-        val unit = state.selectedUnit
-        val customerId = state.selectedCustomerId
+        val errors = mutableListOf<Boolean>()
+        val validLines = mutableListOf<SaleLineInput>()
+        var totalPoisha = 0L
 
-        val parsedQuantity = Quantity.parse(current.quantityText)
-        // A quantity is only usable if it suits the product's unit (pieces: whole numbers).
-        val quantity = parsedQuantity?.takeIf { unit == null || unit.accepts(it) }
-        val price = Validators.amountText(current.unitPriceText).getOrNull()
-        val total = if (quantity != null && price != null) {
-            Quantity.lineTotalPoisha(price, quantity)
-        } else {
-            null
+        for (line in current.lines) {
+            val product = state.products.firstOrNull {
+                it.id == line.productId
+            }
+
+            val quantity = Quantity.parse(line.quantityText)
+                ?.takeIf { product != null && product.unit.accepts(it) }
+
+            val price = Validators.amountText(
+                line.unitPriceText
+            ).getOrNull()
+
+            val lineTotal =
+                if (quantity != null && price != null) {
+                    Quantity.lineTotalPoisha(price, quantity)
+                } else null
+
+            val valid = product != null &&
+                quantity != null &&
+                price != null &&
+                lineTotal != null &&
+                lineTotal > 0L &&
+                lineTotal <= Validators.MAX_AMOUNT_POISHA - totalPoisha
+
+            errors.add(!valid)
+
+            if (valid) {
+                totalPoisha += lineTotal!!
+
+                validLines.add(
+                    SaleLineInput(
+                        productId = product!!.id,
+                        quantityMilli = quantity!!,
+                        unitPricePoisha = price!!
+                    )
+                )
+            }
+        }
+
+        if (current.lines.isEmpty() || errors.any { it } ||
+            validLines.size != current.lines.size
+        ) {
+            form.update {
+                it.copy(formErrorRes = R.string.error_out_of_range)
+            }
+            return
         }
 
         val receivedText = current.receivedNowText.trim()
-        // Money.parse accepts 0 (a full credit sale); Validators.amountText would not.
-        val receivedNow: Long? = if (receivedText.isEmpty()) null else Money.parse(receivedText)
+        val receivedNow =
+            if (receivedText.isEmpty()) null else Money.parse(receivedText)
 
-        val productErrorRes = if (productId == null) R.string.error_select_product else null
-        val quantityErrorRes = when {
-            parsedQuantity == null -> R.string.error_quantity_invalid
-            quantity == null -> R.string.error_quantity_whole
-            else -> null
-        }
-        val priceErrorRes = if (price == null) R.string.error_price_invalid else null
         val receivedErrorRes = when {
-            receivedText.isNotEmpty() && receivedNow == null -> R.string.error_received_invalid
-            receivedNow != null && total != null && receivedNow > total ->
+            receivedText.isNotEmpty() && receivedNow == null ->
+                R.string.error_received_invalid
+
+            receivedNow != null &&
+                (receivedNow < 0L || receivedNow > totalPoisha) ->
                 R.string.error_received_exceeds_total
+
             else -> null
         }
-        // Quantity and price are fine but their product does not fit a Long.
-        val formErrorRes =
-            if (quantity != null && price != null && total == null) R.string.error_out_of_range else null
 
-        val credit: Long? =
-            if (total != null && receivedErrorRes == null) {
-                Money.subtract(total, receivedNow ?: total)
-            } else {
-                null
-            }
+        val received = receivedNow ?: totalPoisha
+        val credit = Money.subtract(totalPoisha, received)
+
+        val customerId = state.selectedCustomerId
         val customerErrorRes =
-            if (credit != null && credit > 0L && customerId == null) {
+            if (credit > 0L && customerId == null) {
                 R.string.error_customer_required
-            } else {
-                null
-            }
+            } else null
 
-        if (productId == null || quantity == null || price == null || total == null ||
-            receivedErrorRes != null || customerErrorRes != null
-        ) {
+        if (receivedErrorRes != null || customerErrorRes != null) {
             form.update {
                 it.copy(
-                    productErrorRes = productErrorRes,
-                    quantityErrorRes = quantityErrorRes,
-                    priceErrorRes = priceErrorRes,
                     receivedErrorRes = receivedErrorRes,
-                    customerErrorRes = customerErrorRes,
-                    formErrorRes = formErrorRes
+                    customerErrorRes = customerErrorRes
                 )
             }
             return
@@ -394,38 +588,34 @@ class SaleFormViewModel(
         form.update {
             it.copy(
                 isSaving = true,
-                productErrorRes = null,
-                quantityErrorRes = null,
-                priceErrorRes = null,
                 receivedErrorRes = null,
                 customerErrorRes = null,
-                noteErrorRes = null,
                 formErrorRes = null
             )
         }
 
-        // The chosen day plus the current time of day, in the phone's time zone.
         val now = clock.nowMillis()
         val zone = ZoneId.systemDefault()
-        val timeOfDay = Instant.ofEpochMilli(now).atZone(zone).toLocalTime()
+        val timeOfDay = Instant.ofEpochMilli(now)
+            .atZone(zone)
+            .toLocalTime()
+
         val transactionDate = current.selectedDate
             .atTime(timeOfDay)
             .atZone(zone)
             .toInstant()
             .toEpochMilli()
 
-        // The credit due date only matters when part of the sale is on credit.
-        val creditPart = Money.subtract(total, receivedNow ?: total)
-        val creditDueMillis: Long? = if (creditPart > 0L) {
-            current.creditDueDate?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
-        } else {
-            null
-        }
+        val creditDueMillis =
+            if (credit > 0L) {
+                current.creditDueDate
+                    ?.atStartOfDay(zone)
+                    ?.toInstant()
+                    ?.toEpochMilli()
+            } else null
 
-        val input = SaleInput(
-            productId = productId,
-            quantityMilli = quantity,
-            unitPricePoisha = price,
+        val input = MultiSaleInput(
+            items = validLines,
             transactionDate = transactionDate,
             requestId = requestId,
             receivedNowPoisha = receivedNow,
@@ -438,32 +628,55 @@ class SaleFormViewModel(
 
         viewModelScope.launch {
             when (val result = saleRepository.addSale(businessId, input)) {
-                is RepoResult.Success -> form.update { it.copy(isSaving = false, saved = true) }
+                is RepoResult.Success -> {
+                    form.update {
+                        it.copy(isSaving = false, saved = true)
+                    }
+                }
+
                 is RepoResult.Failure -> showFailure(result.error)
             }
         }
     }
 
-    // ---------- Helpers ----------
+    // ---------------------------------------------------------
+    // Error handling
+    // ---------------------------------------------------------
 
     private fun showFailure(error: RepoError) {
-        // The same save was already done earlier (for example the answer was lost and
-        // the user tapped again). That earlier save worked, so this counts as saved.
-        if (error is RepoError.Blocked && error.reason == BlockReason.TRANSACTION_ALREADY_SAVED) {
-            form.update { it.copy(isSaving = false, saved = true) }
+        if (
+            error is RepoError.Blocked &&
+            error.reason == BlockReason.TRANSACTION_ALREADY_SAVED
+        ) {
+            form.update {
+                it.copy(isSaving = false, saved = true)
+            }
             return
         }
 
         val messageRes = error.toMessageRes()
         val field = (error as? RepoError.Validation)?.field
+
         form.update {
             it.copy(
                 isSaving = false,
-                noteErrorRes = if (field == ValidationField.NOTES) messageRes else it.noteErrorRes,
                 customerErrorRes =
-                    if (field == ValidationField.CUSTOMER) messageRes else it.customerErrorRes,
+                    if (field == ValidationField.CUSTOMER) {
+                        messageRes
+                    } else {
+                        it.customerErrorRes
+                    },
+                noteErrorRes =
+                    if (field == ValidationField.NOTES) {
+                        messageRes
+                    } else {
+                        it.noteErrorRes
+                    },
                 formErrorRes =
-                    if (field == ValidationField.NOTES || field == ValidationField.CUSTOMER) {
+                    if (
+                        field == ValidationField.CUSTOMER ||
+                        field == ValidationField.NOTES
+                    ) {
                         it.formErrorRes
                     } else {
                         messageRes
@@ -472,34 +685,32 @@ class SaleFormViewModel(
         }
     }
 
+    // ---------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------
+
     private fun today(): LocalDate =
-        Instant.ofEpochMilli(clock.nowMillis()).atZone(ZoneId.systemDefault()).toLocalDate()
+        Instant.ofEpochMilli(clock.nowMillis())
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
 
-    /**
-     * Quantity x price in poisha, or null if either text is empty or not valid, or the
-     * quantity does not suit the product's unit.
-     */
-    private fun computeTotal(quantityText: String, priceText: String, unit: ProductUnit?): Long? {
-        val quantity = Quantity.parse(quantityText) ?: return null
-        if (unit != null && !unit.accepts(quantity)) return null
-        val price = Validators.amountText(priceText).getOrNull() ?: return null
-        return Quantity.lineTotalPoisha(price, quantity)
-    }
-
-    /**
-     * The credit part (total minus received now) for showing on screen, or null while
-     * it can not be known: no total yet, the received text is not a valid amount, or it
-     * is more than the total. Empty received text means everything was received (0).
-     */
-    private fun computeCredit(total: Long?, receivedText: String): Long? {
+    private fun computeCredit(
+        total: Long?,
+        receivedText: String
+    ): Long? {
         if (total == null) return null
+
         val text = receivedText.trim()
-        val received = if (text.isEmpty()) total else Money.parse(text) ?: return null
+        val received =
+            if (text.isEmpty()) total else Money.parse(text) ?: return null
+
         if (received < 0L || received > total) return null
+
         return Money.subtract(total, received)
     }
 
     private companion object {
         const val MAX_INPUT_LENGTH = 20
+        const val MAX_SALE_ITEMS = 100
     }
 }
