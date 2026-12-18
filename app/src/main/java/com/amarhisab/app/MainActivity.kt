@@ -282,6 +282,16 @@ private fun AmarHisabRoot(
                 onBack = { page = "dashboard" }
             )
 
+            "menu" -> MenuHubScreen(
+    onBack = { page = "dashboard" },
+    onHistory = { page = "history" },
+    onCustomerDues = { page = "customerDues" },
+    onSupplierDues = { page = "supplierDues" },
+    onReports = { page = "reports" },
+    onCashbook = { page = "cashbook" },
+    onProducts = { page = "products" }
+)
+
             else -> ModernDashboardScreen(
                 viewModel = dashboardViewModel,
                 onAddSale = {
@@ -293,7 +303,8 @@ private fun AmarHisabRoot(
                 onShowSupplierDues = { page = "supplierDues" },
                 onShowReports = { page = "reports" },
                 onShowCashbook = { page = "cashbook" },
-                onShowProducts = { page = "products" }
+                onShowProducts = { page = "products" },
+onShowMenu = { page = "menu" }
             )
         }
     }
