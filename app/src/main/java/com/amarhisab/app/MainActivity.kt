@@ -2,6 +2,9 @@
 package com.amarhisab.app
 
 import android.os.Bundle
+import android.content.Intent
+import androidx.appcompat.app.AlertDialog
+import java.io.File
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.*
@@ -75,6 +78,31 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val crashFile = File(filesDir, "amarhisab-crash.txt")
+
+if (crashFile.exists()) {
+    val crashText = runCatching {
+        crashFile.readText()
+    }.getOrDefault("Crash report could not be read.")
+
+    AlertDialog.Builder(this)
+        .setTitle("Amar Hisab Crash Report")
+        .setMessage(crashText.take(12000))
+        .setPositiveButton("Share Report") { _, _ ->
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, crashText)
+            }
+            startActivity(
+                Intent.createChooser(intent, "Share crash report")
+            )
+        }
+        .setNegativeButton("Close", null)
+        .show()
+
+    return
+}
 
         val container = (application as AmarHisabApp).container
 
