@@ -1070,6 +1070,86 @@ Button(
                     color = green
                 )
             }
+if (showAddCustomer) {
+    AlertDialog(
+        onDismissRequest = {
+            if (!customerSaving) showAddCustomer = false
+        },
+        title = {
+            Text("নতুন কাস্টমার যোগ করুন")
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = newCustomerName,
+                    onValueChange = { newCustomerName = it },
+                    label = { Text("কাস্টমারের নাম *") },
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    value = newCustomerPhone,
+                    onValueChange = { newCustomerPhone = it },
+                    label = { Text("মোবাইল নম্বর") },
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    value = newCustomerAddress,
+                    onValueChange = { newCustomerAddress = it },
+                    label = { Text("ঠিকানা") },
+                    singleLine = true
+                )
+
+                if (customerSaveError) {
+                    Text(
+                        "কাস্টমার সংরক্ষণ করা যায়নি। নাম যাচাই করুন।",
+                        color = Color.Red
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !customerSaving &&
+                    newCustomerName.isNotBlank(),
+                onClick = {
+                    customerSaving = true
+                    customerSaveError = false
+
+                    viewModel.addCustomer(
+                        name = newCustomerName,
+                        phone = newCustomerPhone,
+                        address = newCustomerAddress
+                    ) { success ->
+                        customerSaving = false
+                        if (success) {
+                            showAddCustomer = false
+                        } else {
+                            customerSaveError = true
+                        }
+                    }
+                }
+            ) {
+                Text(
+                    if (customerSaving) "সংরক্ষণ হচ্ছে..."
+                    else "সংরক্ষণ করুন"
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { showAddCustomer = false },
+                enabled = !customerSaving
+            ) {
+                Text("বাতিল")
+            }
+        }
+    )
+}
+            
 
             Spacer(Modifier.height(16.dp))
 
