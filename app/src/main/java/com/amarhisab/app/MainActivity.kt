@@ -243,9 +243,9 @@ setContent {
 
             startupPage == "setup" -> {
                 BusinessSetupScreen(
-                    onCreateBusiness = { name ->
-                        val result = container.businessRepository
-                            .addBusiness(name)
+                    onCreateBusiness = { name, businessType ->
+    val result = container.businessRepository
+        .addBusiness(name, businessType = businessType)
 
                         val success = result.isSuccess
                         if (success) {
