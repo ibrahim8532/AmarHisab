@@ -62,10 +62,11 @@ class BusinessRepository(
      * business, or the active one was deleted) the new one becomes the active business.
      */
     suspend fun addBusiness(
-        name: String?,
-        address: String? = null,
-        phone: String? = null,
-        logoUri: String? = null
+    name: String?,
+    address: String? = null,
+    phone: String? = null,
+    logoUri: String? = null,
+    businessType: String = "OTHER"
     ): RepoResult<Long> = repoCall(ioDispatcher) {
         val cleanName = Validators.requiredText(ValidationField.NAME, name)
             .getOrElse { return@repoCall it }
@@ -85,14 +86,15 @@ class BusinessRepository(
             val now = clock.nowMillis()
             val newId = businessDao.insert(
                 Business(
-                    name = cleanName,
-                    address = cleanAddress,
-                    phone = cleanPhone,
-                    logoUri = cleanLogo,
-                    createdAt = now,
-                    updatedAt = now
-                )
-            )
+    name = cleanName,
+    address = cleanAddress,
+    phone = cleanPhone,
+    logoUri = cleanLogo,
+    businessType = businessType,
+    createdAt = now,
+    updatedAt = now
+)
+                ) 
 
             appSettingsDao.insertIfAbsent(AppSettings())
             val activeId = appSettingsDao.get()?.activeBusinessId
