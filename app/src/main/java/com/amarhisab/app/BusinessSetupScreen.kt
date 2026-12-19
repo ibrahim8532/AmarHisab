@@ -24,21 +24,22 @@ import kotlinx.coroutines.launch
 
 private data class BusinessTypeOption(
     val title: String,
+    val key: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector
 )
 
 @Composable
 fun BusinessSetupScreen(
-    onCreateBusiness: suspend (String) -> Boolean
+    onCreateBusiness: suspend (String, String) -> Boolean
 ) {
     val options = listOf(
-        BusinessTypeOption("মুদি / দোকান", Icons.Default.Store),
-        BusinessTypeOption("ফেরি / মোবাইল ব্যবসা", Icons.Default.DirectionsWalk),
-        BusinessTypeOption("অনলাইন ব্যবসা", Icons.Default.ShoppingCart),
-        BusinessTypeOption("খাবার / রেস্টুরেন্ট", Icons.Default.Restaurant),
-        BusinessTypeOption("সার্ভিস / উৎপাদন", Icons.Default.Build),
-        BusinessTypeOption("অন্যান্য ব্যবসা", Icons.Default.Business)
-    )
+    BusinessTypeOption("মুদি / দোকান", "SHOP", Icons.Default.Store),
+    BusinessTypeOption("ফেরি / মোবাইল ব্যবসা", "MOBILE_VENDOR", Icons.Default.DirectionsWalk),
+    BusinessTypeOption("অনলাইন ব্যবসা", "ONLINE", Icons.Default.ShoppingCart),
+    BusinessTypeOption("খাবার / রেস্টুরেন্ট", "RESTAURANT", Icons.Default.Restaurant),
+    BusinessTypeOption("সার্ভিস / উৎপাদন", "SERVICE", Icons.Default.Build),
+    BusinessTypeOption("অন্যান্য ব্যবসা", "OTHER", Icons.Default.Business)
+)
 
     var selectedType by remember { mutableStateOf(1) }
     var businessName by remember { mutableStateOf("") }
@@ -182,7 +183,10 @@ fun BusinessSetupScreen(
                     saving = true
                     errorText = ""
                     scope.launch {
-                        val success = onCreateBusiness(name)
+                        val success = onCreateBusiness(
+    name,
+    options[selectedType].key
+)
                         saving = false
                         if (!success) {
                             errorText = "ব্যবসা তৈরি হয়নি। আবার চেষ্টা করুন।"
