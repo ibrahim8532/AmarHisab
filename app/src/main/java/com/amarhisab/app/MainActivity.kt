@@ -200,11 +200,85 @@ class MainActivity : AppCompatActivity() {
             ViewModelProvider(this, factory)[ProductViewModel::class.java]
 
         
+
 setContent {
     MaterialTheme(colorScheme = AmarHisabColorScheme) {
         var showSplash by rememberSaveable {
             mutableStateOf(true)
         }
+
+        var startupPage by rememberSaveable {
+            mutableStateOf<String?>(null)
+        }
+
+        LaunchedEffect(Unit) {
+            val businesses = container.businessRepository
+                .getBusinesses()
+                .getOrNull()
+                .orEmpty()
+
+            startupPage = if (businesses.isEmpty()) {
+                "setup"
+            } else {
+                "dashboard"
+            }
+
+            delay(1800)
+            showSplash = false
+        }
+
+        when {
+            showSplash -> {
+                AmarHisabSplashScreen()
+            }
+
+            startupPage == null -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            startupPage == "setup" -> {
+                BusinessSetupScreen(
+                    onCreateBusiness = { name ->
+                        val result = container.businessRepository
+                            .addBusiness(name)
+
+                        val success = result.isSuccess
+                        if (success) {
+                            startupPage = "dashboard"
+                        }
+                        success
+                    }
+                )
+            }
+
+            else -> {
+                AmarHisabRoot(
+                    dashboardViewModel = dashboardViewModel,
+                    createSaleFormViewModel = { session ->
+                        createSaleFormViewModel(session)
+                    },
+                    saleHistoryViewModel = saleHistoryViewModel,
+                    customerDueViewModel = customerDueViewModel,
+                    supplierDueViewModel = supplierDueViewModel,
+                    reportViewModel = reportViewModel,
+                    cashbookViewModel = cashbookViewModel,
+                    productViewModel = productViewModel,
+                    onAddCustomer = { businessId, name, phone ->
+                        container.customerRepository
+                            .addCustomer(businessId, name, phone)
+                            .getOrNull()
+                    }
+                )
+            }
+        }
+    }
+}
+
 
         LaunchedEffect(Unit) {
             delay(1800)
