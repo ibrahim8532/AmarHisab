@@ -280,36 +280,7 @@ setContent {
 }
 
 
-        LaunchedEffect(Unit) {
-            delay(1800)
-            showSplash = false
-        }
-
-        if (showSplash) {
-            AmarHisabSplashScreen()
-        } else {
-            AmarHisabRoot(
-                dashboardViewModel = dashboardViewModel,
-                createSaleFormViewModel = { session ->
-                    createSaleFormViewModel(session)
-                },
-                saleHistoryViewModel = saleHistoryViewModel,
-                customerDueViewModel = customerDueViewModel,
-                supplierDueViewModel = supplierDueViewModel,
-                reportViewModel = reportViewModel,
-                cashbookViewModel = cashbookViewModel,
-                productViewModel = productViewModel,
-                onAddCustomer = { businessId, name, phone ->
-                    container.customerRepository
-                        .addCustomer(businessId, name, phone)
-                        .getOrNull()
-                }
-            )
-        }
-    }
-}
-
-}
+        
 
 @Composable
 private fun AmarHisabRoot(
