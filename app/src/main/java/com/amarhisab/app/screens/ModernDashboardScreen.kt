@@ -438,6 +438,8 @@ onShowMenu: () -> Unit
         }
 
         // Bottom navigation
+        
+        // Bottom navigation
         NavigationBar(
             containerColor = Color.White,
             contentColor = Green
@@ -450,15 +452,15 @@ onShowMenu: () -> Unit
             )
             NavigationBarItem(
                 selected = false,
-                onClick = onShowCashbook,
-                icon = { Text("📒") },
-                label = { Text("ক্যাশবুক") }
+                onClick = onAddSale,
+                icon = { Text("🛒") },
+                label = { Text("বিক্রি") }
             )
             NavigationBarItem(
                 selected = false,
-                onClick = onShowProducts,
-                icon = { Text("📦") },
-                label = { Text("স্টক") }
+                onClick = onShowCashbook,
+                icon = { Text("📒") },
+                label = { Text("হিসাব") }
             )
             NavigationBarItem(
                 selected = false,
@@ -467,12 +469,11 @@ onShowMenu: () -> Unit
                 label = { Text("রিপোর্ট") }
             )
             NavigationBarItem(
-    selected = false,
-    onClick = onShowMenu,
-    icon = { Text("☰") },
-    label = { Text("মেনু") }
-)
-            
+                selected = false,
+                onClick = onShowMenu,
+                icon = { Text("☰") },
+                label = { Text("মেনু") }
+            )
         }
     }
 }
