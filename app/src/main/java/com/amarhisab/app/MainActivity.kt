@@ -1,6 +1,8 @@
 package com.amarhisab.app
 
 import android.os.Bundle
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.BorderStroke
@@ -197,26 +199,42 @@ class MainActivity : AppCompatActivity() {
         productViewModel =
             ViewModelProvider(this, factory)[ProductViewModel::class.java]
 
-        setContent {
-            MaterialTheme(colorScheme = AmarHisabColorScheme) {
-                AmarHisabRoot(
-                    dashboardViewModel = dashboardViewModel,
-                    createSaleFormViewModel = { session -> createSaleFormViewModel(session) },
-                    saleHistoryViewModel = saleHistoryViewModel,
-                    customerDueViewModel = customerDueViewModel,
-                    supplierDueViewModel = supplierDueViewModel,
-                    reportViewModel = reportViewModel,
-                    cashbookViewModel = cashbookViewModel,
-                    productViewModel = productViewModel,
-                    onAddCustomer = { businessId, name, phone ->
-                        container.customerRepository
-                            .addCustomer(businessId, name, phone)
-                            .getOrNull()
-                    }
-                )
-            }
+        
+setContent {
+    MaterialTheme(colorScheme = AmarHisabColorScheme) {
+        var showSplash by rememberSaveable {
+            mutableStateOf(true)
+        }
+
+        LaunchedEffect(Unit) {
+            delay(1800)
+            showSplash = false
+        }
+
+        if (showSplash) {
+            AmarHisabSplashScreen()
+        } else {
+            AmarHisabRoot(
+                dashboardViewModel = dashboardViewModel,
+                createSaleFormViewModel = { session ->
+                    createSaleFormViewModel(session)
+                },
+                saleHistoryViewModel = saleHistoryViewModel,
+                customerDueViewModel = customerDueViewModel,
+                supplierDueViewModel = supplierDueViewModel,
+                reportViewModel = reportViewModel,
+                cashbookViewModel = cashbookViewModel,
+                productViewModel = productViewModel,
+                onAddCustomer = { businessId, name, phone ->
+                    container.customerRepository
+                        .addCustomer(businessId, name, phone)
+                        .getOrNull()
+                }
+            )
         }
     }
+}
+
 }
 
 @Composable
