@@ -33,7 +33,7 @@ import com.amarhisab.app.data.models.TransactionRecord
         SaleItem::class,
         CashbookAdjustment::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AmarHisabDatabase : RoomDatabase() {
@@ -105,6 +105,22 @@ abstract class AmarHisabDatabase : RoomDatabase() {
             }
         }
 
+        /**
+ * Version 2 -> 3:
+ * Adds business type without deleting existing business data.
+ */
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            ALTER TABLE `businesses`
+            ADD COLUMN `businessType` TEXT NOT NULL DEFAULT 'OTHER'
+            """.trimIndent()
+        )
+    }
+}
+
         fun getInstance(context: Context): AmarHisabDatabase {
             return instance ?: synchronized(this) {
                 instance ?: build(context.applicationContext).also {
@@ -122,7 +138,7 @@ abstract class AmarHisabDatabase : RoomDatabase() {
                 AmarHisabDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .addCallback(SeedCallback)
                 // Never use fallbackToDestructiveMigration().
                 // Financial records must not be erased.
