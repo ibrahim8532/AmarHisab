@@ -1,6 +1,8 @@
 
 package com.amarhisab.app.screens
-
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -202,8 +204,20 @@ onShowMenu: () -> Unit
                                 color = Color.Gray,
                                 style = MaterialTheme.typography.bodySmall
                             )
+                            Text(
+    LocalDate.now().format(
+        DateTimeFormatter.ofPattern(
+            "dd MMMM, yyyy",
+            Locale("bn", "BD")
+        )
+    ),
+    color = Green,
+    style = MaterialTheme.typography.bodyMedium
+)
                         }
                     }
+
+                    
                 }
 
                 Spacer(Modifier.height(16.dp))
