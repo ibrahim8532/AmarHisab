@@ -440,12 +440,12 @@ fun ModernDashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     ActionTile(
-                        emoji = "🛒",
-                        title = "নতুন বিক্রি",
-                        modifier = Modifier.weight(1f),
-                        onClick = onAddSale
-                    )
-
+    emoji = "➕",
+    title = "নতুন বিক্রি",
+    modifier = Modifier.weight(1f),
+    highlighted = true,
+    onClick = onAddSale
+)
                     ActionTile(
                         emoji = "📒",
                         title = "ক্যাশবুক",
@@ -468,7 +468,7 @@ fun ModernDashboardScreen(
                 ) {
                     ActionTile(
                         emoji = "👥",
-                        title = "কাস্টমার বাকি",
+                        title = "বাকি আদায়",
                         modifier = Modifier.weight(1f),
                         onClick = onShowCustomerDues
                     )
@@ -589,17 +589,19 @@ private fun SummaryTile(
 }
 
 @Composable
+@Composable
 private fun ActionTile(
     emoji: String,
     title: String,
     modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
     onClick: () -> Unit
 ) {
     Card(
         onClick = onClick,
         modifier = modifier.height(100.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = if (highlighted) Green else Color.White
         ),
         shape = RoundedCornerShape(18.dp),
         elevation = CardDefaults.cardElevation(
@@ -622,7 +624,7 @@ private fun ActionTile(
 
             Text(
                 title,
-                color = DarkText,
+                color = if (highlighted) Color.White else DarkText,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
