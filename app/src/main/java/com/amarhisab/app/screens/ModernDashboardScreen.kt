@@ -588,7 +588,7 @@ private fun SummaryTile(
     }
 }
 
-@Composable
+
 @Composable
 private fun ActionTile(
     emoji: String,
