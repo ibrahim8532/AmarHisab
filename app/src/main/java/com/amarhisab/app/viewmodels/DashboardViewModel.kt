@@ -1,6 +1,6 @@
 
 package com.amarhisab.app.viewmodels
-
+import com.amarhisab.app.data.repositories.CashbookRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amarhisab.app.data.database.DueTotals
@@ -43,6 +43,7 @@ data class DashboardUiState(
     val totalIncomePoisha: Long = 0L,
     val totalExpensePoisha: Long = 0L,
     val balancePoisha: Long = 0L,
+    val cashInHandPoisha: Long = 0L,
     val receivablesPoisha: Long = 0L,
     val payablesPoisha: Long = 0L,
 
@@ -66,6 +67,7 @@ class DashboardViewModel(
     private val productRepository: ProductRepository,
     private val transactionRepository: TransactionRepository,
     private val dueRepository: DueRepository
+    private val cashbookRepository: CashbookRepository
 ) : ViewModel() {
 
     private class DashboardData(
@@ -74,6 +76,7 @@ class DashboardViewModel(
         val todayTotals: TransactionTotals,
         val receivables: DueTotals,
         val payables: DueTotals
+        val cashbookBalancePoisha: Long
     )
 
     private data class CreationState(
@@ -136,6 +139,10 @@ class DashboardViewModel(
                             receivables = receivables,
                             payables = payables
                         )
+                        cashbookRepository.observeDay(
+    businessId = business.id,
+    selectedDateMillis = System.currentTimeMillis()
+)
                     }
                 }
             }
@@ -170,6 +177,9 @@ class DashboardViewModel(
 
                 todayProfitPoisha =
                     data?.todayTotals?.netPoisha ?: 0L,
+cashInHandPoisha =
+    data?.cashbookBalancePoisha ?: 0L,
+                
 
                 isCreatingBusiness = create.isCreating,
                 setupErrorRes = create.setupErrorRes,
