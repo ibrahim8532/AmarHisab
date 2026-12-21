@@ -66,6 +66,12 @@ fun TransactionEntryScreen(
     var categoryMenuOpen by remember {
         mutableStateOf(false)
     }
+    var categoryDialogOpen by rememberSaveable {
+    mutableStateOf(false)
+}
+var newCategoryName by rememberSaveable {
+    mutableStateOf("")
+}
     var paymentMenuOpen by remember {
         mutableStateOf(false)
     }
@@ -241,12 +247,13 @@ fun TransactionEntryScreen(
                 ) {
                     categories.forEach { category ->
                         DropdownMenuItem(
-                            text = { Text(category.second) },
-                            onClick = {
-                                viewModel.onCategorySelected(category.first)
-                                categoryMenuOpen = false
-                            }
-                        )
+    text = { Text("+ নতুন ক্যাটাগরি যোগ করুন") },
+    onClick = {
+        categoryMenuOpen = false
+        newCategoryName = ""
+        categoryDialogOpen = true
+    }
+)
                     }
                 }
             }
@@ -327,6 +334,50 @@ fun TransactionEntryScreen(
 
         Spacer(Modifier.height(12.dp))
     }
+
+    if (categoryDialogOpen) {
+    AlertDialog(
+        onDismissRequest = {
+            categoryDialogOpen = false
+        },
+        title = {
+            Text("নতুন ক্যাটাগরি")
+        },
+        text = {
+            OutlinedTextField(
+                value = newCategoryName,
+                onValueChange = {
+                    newCategoryName = it
+                },
+                label = {
+                    Text("ক্যাটাগরির নাম")
+                },
+                singleLine = true
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (newCategoryName.isNotBlank()) {
+                        viewModel.addCategory(newCategoryName)
+                        categoryDialogOpen = false
+                    }
+                }
+            ) {
+                Text("যোগ করুন")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    categoryDialogOpen = false
+                }
+            ) {
+                Text("বাতিল")
+            }
+        }
+    )
+}
 
     if (datePickerOpen) {
         val dateState = rememberDatePickerState(
