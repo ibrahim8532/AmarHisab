@@ -34,6 +34,8 @@ private val Red = Color(0xFFD32F2F)
 fun ModernDashboardScreen(
     viewModel: DashboardViewModel,
     onAddSale: () -> Unit,
+    onAddIncome: () -> Unit,
+    onAddExpense: () -> Unit,
     onShowHistory: () -> Unit,
     onShowCustomerDues: () -> Unit,
     onShowSupplierDues: () -> Unit,
@@ -41,8 +43,6 @@ fun ModernDashboardScreen(
     onShowCashbook: () -> Unit,
     onShowProducts: () -> Unit,
     onShowMenu: () -> Unit
-    onAddIncome: () -> Unit,
-onAddExpense: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
 
