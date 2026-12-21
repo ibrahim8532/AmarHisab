@@ -120,6 +120,7 @@ class MainActivity : AppCompatActivity() {
                             container.productRepository,
                             container.transactionRepository,
                             container.dueRepository
+                            container.cashbookRepository
                         ) as T
 
                     modelClass.isAssignableFrom(SaleFormViewModel::class.java) ->
