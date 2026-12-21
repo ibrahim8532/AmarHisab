@@ -61,6 +61,9 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.launch
 
+import com.amarhisab.app.data.models.TransactionType
+import com.amarhisab.app.screens.TransactionEntryScreen
+import com.amarhisab.app.viewmodels.TransactionEntryViewModel
 private val AmarHisabColorScheme = lightColorScheme(
     primary = Color(0xFF1B8A4B),
     onPrimary = Color.White,
@@ -92,7 +95,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var reportViewModel: ReportViewModel
     private lateinit var cashbookViewModel: CashbookViewModel
     private lateinit var productViewModel: ProductViewModel
-
+private lateinit var transactionEntryViewModel: TransactionEntryViewModel
     /**
      * Every time the sale page is opened it gets its own SaleFormViewModel (own key),
      * so each new sale has a fresh form and a fresh requestId.
@@ -122,6 +125,13 @@ class MainActivity : AppCompatActivity() {
                             container.dueRepository,
                             container.cashbookRepository
                         ) as T
+
+                    modelClass.isAssignableFrom(TransactionEntryViewModel::class.java) ->
+    TransactionEntryViewModel(
+        container.appSettingsRepository,
+        container.categoryRepository,
+        container.transactionRepository
+    ) as T 
 
                     modelClass.isAssignableFrom(SaleFormViewModel::class.java) ->
                         SaleFormViewModel(
@@ -199,7 +209,9 @@ class MainActivity : AppCompatActivity() {
 
         productViewModel =
             ViewModelProvider(this, factory)[ProductViewModel::class.java]
-
+        
+transactionEntryViewModel =
+    ViewModelProvider(this, factory)[TransactionEntryViewModel::class.java]
         
 
 setContent {
@@ -269,6 +281,7 @@ setContent {
                     reportViewModel = reportViewModel,
                     cashbookViewModel = cashbookViewModel,
                     productViewModel = productViewModel,
+                    transactionEntryViewModel = transactionEntryViewModel,
                     onAddCustomer = { businessId, name, phone ->
                         container.customerRepository
                             .addCustomer(businessId, name, phone)
@@ -293,6 +306,7 @@ private fun AmarHisabRoot(
     reportViewModel: ReportViewModel,
     cashbookViewModel: CashbookViewModel,
     productViewModel: ProductViewModel,
+    transactionEntryViewModel: TransactionEntryViewModel,
     onAddCustomer: suspend (Long, String, String) -> Long?
 ) {
     var page by rememberSaveable {
@@ -362,6 +376,17 @@ private fun AmarHisabRoot(
                     saleSession += 1
                     page = "sale"
                 },
+                "income" -> TransactionEntryScreen(
+    viewModel = transactionEntryViewModel,
+    initialType = TransactionType.INCOME,
+    onBack = { page = "dashboard" }
+)
+
+"expense" -> TransactionEntryScreen(
+    viewModel = transactionEntryViewModel,
+    initialType = TransactionType.EXPENSE,
+    onBack = { page = "dashboard" }
+)
                 onShowHistory = { page = "history" },
                 onShowCustomerDues = { page = "customerDues" },
                 onShowSupplierDues = { page = "supplierDues" },
