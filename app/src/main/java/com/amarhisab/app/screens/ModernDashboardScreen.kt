@@ -320,41 +320,7 @@ Spacer(Modifier.height(10.dp))
 
                 Spacer(Modifier.height(16.dp))
 
-                // All-time totals
-                Text(
-                    "সর্বমোট হিসাব",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = DarkText
-                )
-
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SummaryTile(
-                        title = "মোট আয়",
-                        amount = formatDashboardTaka(
-                            state.totalIncomePoisha
-                        ),
-                        emoji = "⬆️",
-                        amountColor = Green,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    SummaryTile(
-                        title = "মোট খরচ",
-                        amount = formatDashboardTaka(
-                            state.totalExpensePoisha
-                        ),
-                        emoji = "⬇️",
-                        amountColor = Red,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Spacer(Modifier.height(22.dp))
+                
 
                 // Quick actions
                 Text(
