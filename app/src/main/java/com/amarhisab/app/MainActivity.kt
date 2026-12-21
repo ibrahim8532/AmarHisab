@@ -390,7 +390,10 @@ Surface(modifier = Modifier.fillMaxSize()) {
             onAddSale = {
                 saleSession += 1
                 page = "sale"
-            },
+                onAddIncome = { page = "income" },
+onAddExpense = { page = "expense" },
+            }, 
+            
             onShowHistory = { page = "history" },
             onShowCustomerDues = { page = "customerDues" },
             onShowSupplierDues = { page = "supplierDues" },
