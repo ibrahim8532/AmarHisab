@@ -45,7 +45,7 @@ fun ModernDashboardScreen(
     val state by viewModel.uiState.collectAsState()
 
     var businessName by rememberSaveable {
-        mutableStateOf("মোলা সিঙ্গারা")
+        mutableStateOf("সিঙ্গারা")
     }
 
     Column(
@@ -265,103 +265,33 @@ fun ModernDashboardScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                // Today's profit
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor =
-                            if (state.todayProfitPoisha >= 0L)
-                                LightGreen
-                            else
-                                Color(0xFFFFEBEE)
-                    ),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            if (state.todayProfitPoisha >= 0L)
-                                "📈"
-                            else
-                                "📉",
-                            style = MaterialTheme.typography.headlineLarge
-                        )
+                // Today's profit and cash in hand
+Row(
+    horizontalArrangement = Arrangement.spacedBy(10.dp)
+) {
+    SummaryTile(
+        title = "আজকের লাভ",
+        amount = formatDashboardTaka(
+            state.todayProfitPoisha
+        ),
+        emoji = "📈",
+        amountColor = Green,
+        modifier = Modifier.weight(1f)
+    )
 
-                        Spacer(Modifier.width(14.dp))
+    SummaryTile(
+        title = "হাতে নগদ",
+        amount = formatDashboardTaka(
+            state.cashInHandPoisha
+        ),
+        emoji = "👛",
+        amountColor = Green,
+        modifier = Modifier.weight(1f)
+    )
+}
 
-                        Column {
-                            Text(
-                                if (state.todayProfitPoisha >= 0L)
-                                    "আজকের লাভ"
-                                else
-                                    "আজকের লোকসান",
-                                color = DarkText
-                            )
-
-                            Text(
-                                formatDashboardTaka(
-                                    kotlin.math.abs(
-                                        state.todayProfitPoisha
-                                    )
-                                ),
-                                color =
-                                    if (state.todayProfitPoisha >= 0L)
-                                        Green
-                                    else
-                                        Red,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-
-                // Current balance
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = LightGreen
-                    ),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "💰",
-                            style = MaterialTheme.typography.headlineLarge
-                        )
-
-                        Spacer(Modifier.width(14.dp))
-
-                        Column {
-                            Text(
-                                "বর্তমান ব্যালেন্স",
-                                color = DarkText
-                            )
-
-                            Text(
-                                formatDashboardTaka(
-                                    state.balancePoisha
-                                ),
-                                color = Green,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
+Spacer(Modifier.height(10.dp))
+                
 
                 // Due summary
                 Row(
