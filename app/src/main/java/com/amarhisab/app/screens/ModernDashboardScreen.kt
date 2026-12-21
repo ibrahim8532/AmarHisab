@@ -323,68 +323,90 @@ Spacer(Modifier.height(10.dp))
                 
 
                 // Quick actions
-                Text(
-                    "দ্রুত কাজ",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = DarkText
-                )
-
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    ActionTile(
-    emoji = "➕",
-    title = "নতুন বিক্রি",
-    modifier = Modifier.weight(1f),
-    highlighted = true,
-    onClick = onAddSale
+                
+// Quick actions
+Text(
+    "দ্রুত কাজ",
+    style = MaterialTheme.typography.titleLarge,
+    fontWeight = FontWeight.Bold,
+    color = DarkText
 )
-                    ActionTile(
-                        emoji = "📒",
-                        title = "ক্যাশবুক",
-                        modifier = Modifier.weight(1f),
-                        onClick = onShowCashbook
-                    )
 
-                    ActionTile(
-                        emoji = "📦",
-                        title = "পণ্য ও স্টক",
-                        modifier = Modifier.weight(1f),
-                        onClick = onShowProducts
-                    )
-                }
+Spacer(Modifier.height(10.dp))
 
-                Spacer(Modifier.height(10.dp))
+Row(
+    horizontalArrangement = Arrangement.spacedBy(10.dp)
+) {
+    ActionTile(
+        emoji = "➕",
+        title = "নতুন বিক্রি",
+        modifier = Modifier.weight(1f),
+        highlighted = true,
+        onClick = onAddSale
+    )
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    ActionTile(
-                        emoji = "👥",
-                        title = "বাকি আদায়",
-                        modifier = Modifier.weight(1f),
-                        onClick = onShowCustomerDues
-                    )
+    ActionTile(
+        emoji = "💰",
+        title = "আয় যোগ",
+        modifier = Modifier.weight(1f),
+        onClick = onAddIncome
+    )
 
-                    ActionTile(
-                        emoji = "🚚",
-                        title = "সাপ্লায়ার দেনা",
-                        modifier = Modifier.weight(1f),
-                        onClick = onShowSupplierDues
-                    )
+    ActionTile(
+        emoji = "💸",
+        title = "খরচ যোগ",
+        modifier = Modifier.weight(1f),
+        onClick = onAddExpense
+    )
+}
 
-                    ActionTile(
-                        emoji = "📊",
-                        title = "রিপোর্ট",
-                        modifier = Modifier.weight(1f),
-                        onClick = onShowReports
-                    )
-                }
+Spacer(Modifier.height(10.dp))
 
-                Spacer(Modifier.height(12.dp))
+Row(
+    horizontalArrangement = Arrangement.spacedBy(10.dp)
+) {
+    ActionTile(
+        emoji = "👥",
+        title = "বাকি আদায়",
+        modifier = Modifier.weight(1f),
+        onClick = onShowCustomerDues
+    )
+
+    ActionTile(
+        emoji = "🚚",
+        title = "সাপ্লায়ার দেনা",
+        modifier = Modifier.weight(1f),
+        onClick = onShowSupplierDues
+    )
+
+    ActionTile(
+        emoji = "📊",
+        title = "রিপোর্ট",
+        modifier = Modifier.weight(1f),
+        onClick = onShowReports
+    )
+}
+
+Spacer(Modifier.height(10.dp))
+
+Row(
+    horizontalArrangement = Arrangement.spacedBy(10.dp)
+) {
+    ActionTile(
+        emoji = "📒",
+        title = "ক্যাশবুক",
+        modifier = Modifier.weight(1f),
+        onClick = onShowCashbook
+    )
+
+    ActionTile(
+        emoji = "📦",
+        title = "পণ্য ও স্টক",
+        modifier = Modifier.weight(1f),
+        onClick = onShowProducts
+    )
+}
+
 
                 OutlinedButton(
                     onClick = onShowHistory,
