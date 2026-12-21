@@ -119,7 +119,7 @@ class MainActivity : AppCompatActivity() {
                             container.categoryRepository,
                             container.productRepository,
                             container.transactionRepository,
-                            container.dueRepository
+                            container.dueRepository,
                             container.cashbookRepository
                         ) as T
 
