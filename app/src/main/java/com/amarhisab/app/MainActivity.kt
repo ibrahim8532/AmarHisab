@@ -386,38 +386,20 @@ Surface(modifier = Modifier.fillMaxSize()) {
         )
 
         else -> ModernDashboardScreen(
-            viewModel = dashboardViewModel,
-            onAddSale = {
-                saleSession += 1
-                page = "sale"
-                onAddIncome = { page = "income" },
-onAddExpense = { page = "expense" },
-            }, 
-            
-            onShowHistory = { page = "history" },
-            onShowCustomerDues = { page = "customerDues" },
-            onShowSupplierDues = { page = "supplierDues" },
-            onShowReports = { page = "reports" },
-            onShowCashbook = { page = "cashbook" },
-            onShowProducts = { page = "products" },
-            onShowMenu = { page = "menu" }
-        )
-    }
-}
-}
-
-
-
-@Composable
-private fun DashboardScreen(
-    viewModel: DashboardViewModel,
-    onAddSale: () -> Unit,
-    onShowHistory: () -> Unit,
-    onShowCustomerDues: () -> Unit,
-    onShowSupplierDues: () -> Unit,
-    onShowReports: () -> Unit,
-    onShowCashbook: () -> Unit,
-    onShowProducts: () -> Unit
+    viewModel = dashboardViewModel,
+    onAddSale = {
+        saleSession += 1
+        page = "sale"
+    },
+    onAddIncome = { page = "income" },
+    onAddExpense = { page = "expense" },
+    onShowHistory = { page = "history" },
+    onShowCustomerDues = { page = "customerDues" },
+    onShowSupplierDues = { page = "supplierDues" },
+    onShowReports = { page = "reports" },
+    onShowCashbook = { page = "cashbook" },
+    onShowProducts = { page = "products" },
+    onShowMenu = { page = "menu" }
 ) {
     val state by viewModel.uiState.collectAsState()
 
