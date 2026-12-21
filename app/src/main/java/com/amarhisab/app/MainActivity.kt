@@ -318,86 +318,91 @@ private fun AmarHisabRoot(
         mutableStateOf(0)
     }
 
-    Surface(modifier = Modifier.fillMaxSize()) {
-        when (page) {
-            "sale" -> key(saleSession) {
-                val saleViewModel = remember { createSaleFormViewModel(saleSession) }
-                SaleEntryScreen(
-                    viewModel = saleViewModel,
-                    onBack = { page = "dashboard" },
-                    onNewSale = { saleSession += 1 },
-                    onAddCustomer = onAddCustomer
-                )
+    
+Surface(modifier = Modifier.fillMaxSize()) {
+    when (page) {
+        "sale" -> key(saleSession) {
+            val saleViewModel = remember {
+                createSaleFormViewModel(saleSession)
             }
-
-            "history" -> SaleHistoryScreen(
-                viewModel = saleHistoryViewModel,
-                onBack = { page = "dashboard" }
-            )
-
-            "customerDues" -> CustomerDueScreen(
-                viewModel = customerDueViewModel,
-                onBack = { page = "dashboard" }
-            )
-
-            "supplierDues" -> SupplierDueScreen(
-                viewModel = supplierDueViewModel,
-                onBack = { page = "dashboard" }
-            )
-
-            "reports" -> ReportScreen(
-                viewModel = reportViewModel,
-                onBack = { page = "dashboard" }
-            )
-
-            "cashbook" -> CashbookScreen(
-                viewModel = cashbookViewModel,
-                onBack = { page = "dashboard" }
-            )
-
-            "products" -> ProductScreen(
-                viewModel = productViewModel,
-                onBack = { page = "dashboard" }
-            )
-
-            "menu" -> MenuHubScreen(
-    onBack = { page = "dashboard" },
-    onHistory = { page = "history" },
-    onCustomerDues = { page = "customerDues" },
-    onSupplierDues = { page = "supplierDues" },
-    onReports = { page = "reports" },
-    onCashbook = { page = "cashbook" },
-    onProducts = { page = "products" }
-)
-
-            else -> ModernDashboardScreen(
-                viewModel = dashboardViewModel,
-                onAddSale = {
-                    saleSession += 1
-                    page = "sale"
-                },
-                "income" -> TransactionEntryScreen(
-    viewModel = transactionEntryViewModel,
-    initialType = TransactionType.INCOME,
-    onBack = { page = "dashboard" }
-)
-
-"expense" -> TransactionEntryScreen(
-    viewModel = transactionEntryViewModel,
-    initialType = TransactionType.EXPENSE,
-    onBack = { page = "dashboard" }
-)
-                onShowHistory = { page = "history" },
-                onShowCustomerDues = { page = "customerDues" },
-                onShowSupplierDues = { page = "supplierDues" },
-                onShowReports = { page = "reports" },
-                onShowCashbook = { page = "cashbook" },
-                onShowProducts = { page = "products" },
-onShowMenu = { page = "menu" }
+            SaleEntryScreen(
+                viewModel = saleViewModel,
+                onBack = { page = "dashboard" },
+                onNewSale = { saleSession += 1 },
+                onAddCustomer = onAddCustomer
             )
         }
+
+        "income" -> TransactionEntryScreen(
+            viewModel = transactionEntryViewModel,
+            initialType = TransactionType.INCOME,
+            onBack = { page = "dashboard" }
+        )
+
+        "expense" -> TransactionEntryScreen(
+            viewModel = transactionEntryViewModel,
+            initialType = TransactionType.EXPENSE,
+            onBack = { page = "dashboard" }
+        )
+
+        "history" -> SaleHistoryScreen(
+            viewModel = saleHistoryViewModel,
+            onBack = { page = "dashboard" }
+        )
+
+        "customerDues" -> CustomerDueScreen(
+            viewModel = customerDueViewModel,
+            onBack = { page = "dashboard" }
+        )
+
+        "supplierDues" -> SupplierDueScreen(
+            viewModel = supplierDueViewModel,
+            onBack = { page = "dashboard" }
+        )
+
+        "reports" -> ReportScreen(
+            viewModel = reportViewModel,
+            onBack = { page = "dashboard" }
+        )
+
+        "cashbook" -> CashbookScreen(
+            viewModel = cashbookViewModel,
+            onBack = { page = "dashboard" }
+        )
+
+        "products" -> ProductScreen(
+            viewModel = productViewModel,
+            onBack = { page = "dashboard" }
+        )
+
+        "menu" -> MenuHubScreen(
+            onBack = { page = "dashboard" },
+            onHistory = { page = "history" },
+            onCustomerDues = { page = "customerDues" },
+            onSupplierDues = { page = "supplierDues" },
+            onReports = { page = "reports" },
+            onCashbook = { page = "cashbook" },
+            onProducts = { page = "products" }
+        )
+
+        else -> ModernDashboardScreen(
+            viewModel = dashboardViewModel,
+            onAddSale = {
+                saleSession += 1
+                page = "sale"
+            },
+            onShowHistory = { page = "history" },
+            onShowCustomerDues = { page = "customerDues" },
+            onShowSupplierDues = { page = "supplierDues" },
+            onShowReports = { page = "reports" },
+            onShowCashbook = { page = "cashbook" },
+            onShowProducts = { page = "products" },
+            onShowMenu = { page = "menu" }
+        )
     }
 }
+
+
 
 @Composable
 private fun DashboardScreen(
