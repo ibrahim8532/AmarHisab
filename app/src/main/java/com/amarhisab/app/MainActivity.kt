@@ -401,7 +401,22 @@ Surface(modifier = Modifier.fillMaxSize()) {
     onShowProducts = { page = "products" },
     onShowMenu = { page = "menu" }
 ) {
-        }
+        
+    }
+}
+
+@Composable
+private fun DashboardScreen(
+    viewModel: DashboardViewModel,
+    onAddSale: () -> Unit,
+    onShowHistory: () -> Unit,
+    onShowCustomerDues: () -> Unit,
+    onShowSupplierDues: () -> Unit,
+    onShowReports: () -> Unit,
+    onShowCashbook: () -> Unit,
+    onShowProducts: () -> Unit
+) {
+    
     val state by viewModel.uiState.collectAsState()
 
     var businessName by rememberSaveable {
