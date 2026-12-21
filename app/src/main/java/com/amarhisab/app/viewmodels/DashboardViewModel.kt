@@ -66,8 +66,8 @@ class DashboardViewModel(
     private val categoryRepository: CategoryRepository,
     private val productRepository: ProductRepository,
     private val transactionRepository: TransactionRepository,
-    private val dueRepository: DueRepository
-    private val cashbookRepository: CashbookRepository
+private val dueRepository: DueRepository,
+private val cashbookRepository: CashbookRepository
 ) : ViewModel() {
 
     private class DashboardData(
@@ -75,7 +75,7 @@ class DashboardViewModel(
         val totals: TransactionTotals,
         val todayTotals: TransactionTotals,
         val receivables: DueTotals,
-        val payables: DueTotals
+        val payables: DueTotals, 
         val cashbookBalancePoisha: Long
     )
 
@@ -117,33 +117,36 @@ class DashboardViewModel(
                     val (startMillis, endMillis, _) = todayRange()
 
                     combine(
-                        transactionRepository.observeAllTimeTotals(business.id),
-                        transactionRepository.observeTotals(
-                            business.id,
-                            startMillis,
-                            endMillis
-                        ),
-                        dueRepository.observeTotals(
-                            business.id,
-                            DueDirection.RECEIVABLE
-                        ),
-                        dueRepository.observeTotals(
-                            business.id,
-                            DueDirection.PAYABLE
-                        )
-                    ) { totals, todayTotals, receivables, payables ->
-                        DashboardData(
-                            business = business,
-                            totals = totals,
-                            todayTotals = todayTotals,
-                            receivables = receivables,
-                            payables = payables
-                        )
-                        cashbookRepository.observeDay(
-    businessId = business.id,
-    selectedDateMillis = System.currentTimeMillis()
-)
-                    }
+    transactionRepository.observeAllTimeTotals(business.id),
+    transactionRepository.observeTotals(
+        business.id,
+        startMillis,
+        endMillis
+    ),
+    dueRepository.observeTotals(
+        business.id,
+        DueDirection.RECEIVABLE
+    ),
+    dueRepository.observeTotals(
+        business.id,
+        DueDirection.PAYABLE
+    ),
+    cashbookRepository.observeDay(
+        businessId = business.id,
+        selectedDateMillis = System.currentTimeMillis()
+    )
+) { totals, todayTotals, receivables, payables, cashbook ->
+    DashboardData(
+        business = business,
+        totals = totals,
+        todayTotals = todayTotals,
+        receivables = receivables,
+        payables = payables,
+        cashbookBalancePoisha =
+            cashbook.summary.closingBalancePoisha
+    )
+}
+               
                 }
             }
 
