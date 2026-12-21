@@ -83,9 +83,16 @@ class TransactionEntryViewModel(
 
     val uiState: StateFlow<TransactionEntryUiState> =
         combine(listsFlow, form) { lists, current ->
-            val categories = when (current.type) {
-                TransactionType.INCOME -> lists.incomeCategories
-                TransactionType.EXPENSE -> lists.expenseCategories
+                        val selectedCategoryId = when (current.type) {
+                TransactionType.INCOME ->
+                    current.selectedCategoryId?.takeIf { id ->
+                        lists.incomeCategories.any { it.id == id }
+                    } ?: lists.incomeCategories.firstOrNull()?.id
+
+                TransactionType.EXPENSE ->
+                    current.selectedCategoryId?.takeIf { id ->
+                        lists.expenseCategories.any { it.id == id }
+                    } ?: lists.expenseCategories.firstOrNull()?.id
             }
 
             current.copy(
@@ -93,10 +100,7 @@ class TransactionEntryViewModel(
                 businessId = lists.business?.id,
                 incomeCategories = lists.incomeCategories,
                 expenseCategories = lists.expenseCategories,
-                selectedCategoryId =
-                    current.selectedCategoryId?.takeIf { id ->
-                        categories.any { it.id == id }
-                    } ?: categories.firstOrNull()?.id
+                selectedCategoryId = selectedCategoryId
             )
         }.stateIn(
             viewModelScope,
