@@ -400,7 +400,7 @@ Surface(modifier = Modifier.fillMaxSize()) {
     onShowCashbook = { page = "cashbook" },
     onShowProducts = { page = "products" },
     onShowMenu = { page = "menu" }
-) {
+) }
         
     }
 }
