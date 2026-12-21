@@ -41,6 +41,8 @@ fun ModernDashboardScreen(
     onShowCashbook: () -> Unit,
     onShowProducts: () -> Unit,
     onShowMenu: () -> Unit
+    onAddIncome: () -> Unit,
+onAddExpense: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
 
