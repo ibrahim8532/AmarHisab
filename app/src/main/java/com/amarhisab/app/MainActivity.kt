@@ -401,6 +401,7 @@ Surface(modifier = Modifier.fillMaxSize()) {
     onShowProducts = { page = "products" },
     onShowMenu = { page = "menu" }
 ) {
+        }
     val state by viewModel.uiState.collectAsState()
 
     var businessName by rememberSaveable {
