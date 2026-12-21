@@ -152,6 +152,45 @@ class TransactionEntryViewModel(
             )
         }
     }
+fun addCategory(name: String) {
+    val businessId = uiState.value.businessId
+    val cleanName = name.trim()
+
+    if (businessId == null || cleanName.isBlank()) {
+        form.update {
+            it.copy(message = "ক্যাটাগরির নাম লিখুন।")
+        }
+        return
+    }
+
+    viewModelScope.launch {
+        val result = when (form.value.type) {
+            TransactionType.INCOME ->
+                categoryRepository.addIncomeCategory(businessId, cleanName)
+
+            TransactionType.EXPENSE ->
+                categoryRepository.addExpenseCategory(businessId, cleanName)
+        }
+
+        when (result) {
+            is RepoResult.Success -> {
+                form.update {
+                    it.copy(
+                        selectedCategoryId = result.value,
+                        message = null
+                    )
+                }
+            }
+
+            is RepoResult.Failure -> {
+                form.update {
+                    it.copy(message = "ক্যাটাগরি যোগ করা যায়নি। নামটি যাচাই করুন।")
+                }
+            }
+        }
+    }
+}
+    
 
     fun onNoteChanged(text: String) {
         form.update {
