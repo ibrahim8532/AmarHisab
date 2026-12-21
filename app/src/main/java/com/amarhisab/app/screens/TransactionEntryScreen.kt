@@ -45,6 +45,8 @@ import com.amarhisab.app.viewmodels.TransactionEntryViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.runtime.LaunchedEffect
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,6 +56,9 @@ fun TransactionEntryScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(initialType) {
+    viewModel.selectType(initialType)
+}
 
     var datePickerOpen by rememberSaveable {
         mutableStateOf(false)
