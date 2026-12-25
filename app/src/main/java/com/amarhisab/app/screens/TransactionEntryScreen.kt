@@ -246,7 +246,16 @@ var newCategoryName by rememberSaveable {
                     }
                 ) {
                     categories.forEach { category ->
-                        DropdownMenuItem(
+    DropdownMenuItem(
+        text = { Text(category.second) },
+        onClick = {
+            viewModel.onCategorySelected(category.first)
+            categoryMenuOpen = false
+        }
+    )
+}
+
+DropdownMenuItem(
     text = { Text("+ নতুন ক্যাটাগরি যোগ করুন") },
     onClick = {
         categoryMenuOpen = false
