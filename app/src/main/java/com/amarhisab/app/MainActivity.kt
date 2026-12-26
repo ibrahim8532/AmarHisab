@@ -88,6 +88,18 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import java.text.NumberFormat
 
 class MainActivity : AppCompatActivity() {
 
@@ -1791,11 +1803,12 @@ private fun SaleHistoryScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var showDatePicker by remember { mutableStateOf(false) }
+    val locale = Locale.getDefault()
 
-    val selectedDateText = remember(state.selectedDateMillis) {
+    val selectedDateText = remember(state.selectedDateMillis, locale) {
         SimpleDateFormat(
             "dd MMMM yyyy",
-            Locale("bn", "BD")
+            locale
         ).format(Date(state.selectedDateMillis))
     }
 
@@ -1811,105 +1824,203 @@ private fun SaleHistoryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp)
     ) {
-        OutlinedButton(onClick = onBack) {
-            Text("← ফিরে যান")
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        Text(
-            "বিক্রির ইতিহাস",
-            style = MaterialTheme.typography.headlineMedium
+        GreenScreenHeader(
+            title = stringResource(R.string.history_title),
+            subtitle = stringResource(R.string.history_subtitle),
+            icon = Icons.Default.History,
+            onBack = onBack
         )
 
-        Spacer(Modifier.height(14.dp))
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(1.dp)
             ) {
-                Text(
-                    "নির্বাচিত তারিখ",
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                Text(
-                    selectedDateText,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                Spacer(Modifier.height(12.dp))
-
-                Button(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("ক্যালেন্ডার থেকে তারিখ বাছাই করুন")
-                }
+                    Text(
+                        stringResource(R.string.history_selected_date),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
 
-                Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = viewModel::showPreviousDay
-                    ) {
-                        Text("← আগের দিন")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.CalendarMonth,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            selectedDateText,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center
+                        )
                     }
 
-                    OutlinedButton(
-                        onClick = viewModel::showToday
+                    Spacer(Modifier.height(14.dp))
+
+                    Button(
+                        onClick = { showDatePicker = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("আজ")
+                        Text(
+                            stringResource(R.string.history_pick_date),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
-                    OutlinedButton(
-                        onClick = viewModel::showNextDay,
-                        enabled = state.selectedDateMillis < todayStart
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("পরের দিন →")
+                        OutlinedButton(
+                            onClick = viewModel::showPreviousDay,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.history_prev_day),
+                                fontSize = 13.sp,
+                                softWrap = false,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = viewModel::showToday,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.history_today),
+                                fontSize = 13.sp,
+                                softWrap = false,
+                                maxLines = 1
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = viewModel::showNextDay,
+                            enabled = state.selectedDateMillis < todayStart,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.history_next_day),
+                                fontSize = 13.sp,
+                                softWrap = false,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(16.dp))
 
-        when {
-            state.isLoading -> {
-                CircularProgressIndicator()
-                Text("বিক্রির হিসাব লোড হচ্ছে...")
-            }
+            when {
+                state.isLoading -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            stringResource(R.string.history_loading),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
-            state.businessId == null -> {
-                Text("আগে একটি ব্যবসা তৈরি করুন।")
-            }
+                state.businessId == null -> {
+                    Text(
+                        stringResource(R.string.history_no_business),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-            !state.hasSales -> {
-                Text("এই তারিখে কোনো বিক্রির হিসাব নেই।")
-            }
+                !state.hasSales -> {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                Icons.Default.ShoppingCart,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(40.dp)
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                stringResource(R.string.history_empty),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
 
-            else -> {
-                Text("মোট বিক্রির এন্ট্রি: ${state.sales.size}")
+                else -> {
+                    Text(
+                        stringResource(
+                            R.string.history_total_entries,
+                            NumberFormat.getIntegerInstance(locale)
+                                .format(state.sales.size)
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
 
-                Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(10.dp))
 
-                state.sales.forEach { sale ->
-                    SaleHistoryCard(sale)
+                    state.sales.forEach { sale ->
+                        SaleHistoryCard(sale)
+                    }
                 }
             }
+
+            Spacer(Modifier.height(20.dp))
         }
     }
 
@@ -1939,7 +2050,7 @@ private fun SaleHistoryScreen(
                         showDatePicker = false
                     }
                 ) {
-                    Text("নির্বাচন করুন")
+                    Text(stringResource(R.string.common_select))
                 }
             },
             dismissButton = {
@@ -1948,17 +2059,23 @@ private fun SaleHistoryScreen(
                         showDatePicker = false
                     }
                 ) {
-                    Text("বাতিল")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         ) {
             DatePicker(
                 state = datePickerState,
                 title = {
-                    Text("তারিখ নির্বাচন করুন")
+                    Text(
+                        stringResource(R.string.history_pick_title),
+                        modifier = Modifier.padding(start = 24.dp, top = 16.dp)
+                    )
                 },
                 headline = {
-                    Text("বিক্রির তারিখ")
+                    Text(
+                        stringResource(R.string.history_pick_headline),
+                        modifier = Modifier.padding(start = 24.dp)
+                    )
                 }
             )
         }
@@ -1999,31 +2116,94 @@ private fun utcDateToLocalDay(millis: Long): Long {
 private fun SaleHistoryCard(
     sale: SaleHistoryRow
 ) {
+    val locale = Locale.getDefault()
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp)
+            .padding(vertical = 5.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(1.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                sale.productName,
-                style = MaterialTheme.typography.titleLarge
-            )
-
-            Spacer(Modifier.height(6.dp))
-
-            Text("পরিমাণ: ${formatQuantity(sale.quantityMilli)} পিস")
-            Text("প্রতি পিস: ${formatTaka(sale.unitPricePoisha)}")
-            Text("বিক্রির মোট: ${formatTaka(sale.amountPoisha)}")
-            Text("পেমেন্ট: ${sale.paymentMethod}")
-
-            if (sale.note.isNotBlank()) {
-                Text("নোট: ${sale.note}")
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.ShoppingCart,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(24.dp)
+                )
             }
-
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    sale.productName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(
+                        R.string.history_quantity,
+                        formatQuantity(sale.quantityMilli)
+                    ),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    stringResource(
+                        R.string.history_unit_price,
+                        Money.formatWithSymbol(sale.unitPricePoisha, locale)
+                    ),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    stringResource(R.string.history_payment, sale.paymentMethod),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (sale.note.isNotBlank()) {
+                    Text(
+                        stringResource(R.string.history_note, sale.note),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    stringResource(
+                        R.string.history_time,
+                        formatDate(sale.transactionDate)
+                    ),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(8.dp))
             Text(
-                "সময়: ${formatDate(sale.transactionDate)}",
-                style = MaterialTheme.typography.bodySmall
+                Money.formatWithSymbol(sale.amountPoisha, locale),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1
             )
         }
     }
@@ -2058,9 +2238,69 @@ private fun formatQuantity(quantityMilli: Long): String {
 private fun formatDate(millis: Long): String {
     return SimpleDateFormat(
         "dd-MM-yyyy, hh:mm a",
-        Locale("bn", "BD")
+        Locale.getDefault()
     ).format(Date(millis))
 }
+@Composable
+private fun GreenScreenHeader(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onBack: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.horizontalGradient(
+                    listOf(AmarHisabColors.Green900, AmarHisabColors.Green700)
+                )
+            )
+            .padding(horizontal = 8.dp, vertical = 14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.cd_back),
+                    tint = Color.White
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    title,
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    subtitle,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
+                    maxLines = 2
+                )
+            }
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier
+                    .padding(end = 10.dp)
+                    .size(28.dp)
+            )
+        }
+    }
+}
+
+private data class MenuItemUi(
+    val titleRes: Int,
+    val subtitleRes: Int,
+    val icon: ImageVector,
+    val action: () -> Unit
+)
+
 @Composable
 private fun MenuHubScreen(
     onBack: () -> Unit,
@@ -2072,44 +2312,146 @@ private fun MenuHubScreen(
     onProducts: () -> Unit,
     onBackup: () -> Unit
 ) {
+    var showAbout by remember { mutableStateOf(false) }
+
+    val items = listOf(
+        MenuItemUi(
+            R.string.menu_history, R.string.menu_history_sub,
+            Icons.Default.History, onHistory
+        ),
+        MenuItemUi(
+            R.string.menu_customer_dues, R.string.menu_customer_dues_sub,
+            Icons.Default.People, onCustomerDues
+        ),
+        MenuItemUi(
+            R.string.menu_supplier_dues, R.string.menu_supplier_dues_sub,
+            Icons.Default.Handshake, onSupplierDues
+        ),
+        MenuItemUi(
+            R.string.menu_reports, R.string.menu_reports_sub,
+            Icons.Default.BarChart, onReports
+        ),
+        MenuItemUi(
+            R.string.menu_cashbook, R.string.menu_cashbook_sub,
+            Icons.Default.MenuBook, onCashbook
+        ),
+        MenuItemUi(
+            R.string.menu_products, R.string.menu_products_sub,
+            Icons.Default.Inventory2, onProducts
+        ),
+        MenuItemUi(
+            R.string.backup_menu_title, R.string.menu_backup_sub,
+            Icons.Default.CloudUpload, onBackup
+        ),
+        MenuItemUi(
+            R.string.menu_about, R.string.menu_about_sub,
+            Icons.Default.Info
+        ) { showAbout = true }
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        OutlinedButton(onClick = onBack) {
-            Text("← হোমে ফিরে যান")
-        }
-
-        Text(
-            "মেনু",
-            style = MaterialTheme.typography.headlineMedium
+        GreenScreenHeader(
+            title = stringResource(R.string.menu_title),
+            subtitle = stringResource(R.string.menu_subtitle),
+            icon = Icons.Default.Storefront,
+            onBack = onBack
         )
 
-        val items = listOf(
-            "বিক্রির ইতিহাস" to onHistory,
-            "কাস্টমার পাওনা" to onCustomerDues,
-            "সাপ্লায়ার দেনা" to onSupplierDues,
-            "রিপোর্ট" to onReports,
-            "ক্যাশবুক" to onCashbook,
-            "পণ্য ও স্টক" to onProducts,
-            stringResource(R.string.backup_menu_title) to onBackup
-        )
-
-        items.forEach { (title, action) ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = action
-            ) {
-                Text(
-                    title,
-                    modifier = Modifier.padding(20.dp),
-                    style = MaterialTheme.typography.titleMedium
-                )
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items.forEach { item ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = item.action,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(1.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                item.icon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                stringResource(item.titleRes),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2
+                            )
+                            Text(
+                                stringResource(item.subtitleRes),
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
+
+            Spacer(Modifier.height(14.dp))
         }
+    }
+
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            icon = {
+                Icon(
+                    Icons.Default.Storefront,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = { Text("Amar Hisab / আমার হিসাব") },
+            text = {
+                Column {
+                    Text(stringResource(R.string.menu_about_sub))
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.menu_version, "1.0"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) {
+                    Text(stringResource(R.string.menu_close))
+                }
+            }
+        )
     }
 }
 }

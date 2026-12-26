@@ -14,7 +14,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
+import com.amarhisab.app.R
 import com.amarhisab.app.data.models.Product
+import com.amarhisab.app.ui.theme.AmarHisabColors
 import com.amarhisab.app.utils.Money
 import com.amarhisab.app.viewmodels.ProductViewModel
 import java.util.Locale
@@ -75,39 +83,59 @@ fun ProductScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ProductBackground)
-            .padding(horizontal = 18.dp)
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedButton(
-            onClick = onBack,
-            shape = RoundedCornerShape(28.dp),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = ProductDarkGreen
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(AmarHisabColors.Green900, AmarHisabColors.Green700)
+                    )
+                )
+                .padding(horizontal = 8.dp, vertical = 14.dp)
         ) {
-            Text("← ফিরে যান")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_back),
+                        tint = Color.White
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.product_title),
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                    Text(
+                        stringResource(R.string.product_subtitle),
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 13.sp,
+                        maxLines = 2
+                    )
+                }
+                Icon(
+                    Icons.Default.Inventory2,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier
+                        .padding(end = 10.dp)
+                        .size(28.dp)
+                )
+            }
         }
 
-        Spacer(Modifier.height(18.dp))
-
-        Text(
-            text = "পণ্য ব্যবস্থাপনা",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = ProductDarkGreen
-        )
-
-        Spacer(Modifier.height(5.dp))
-
-        Text(
-            text = "আপনার ব্যবসার পণ্য ও বিক্রির দাম পরিচালনা করুন",
-            color = ProductGray,
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Spacer(Modifier.height(18.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+        ) {
+        Spacer(Modifier.height(16.dp))
 
         Button(
             onClick = ::openAddDialog,
@@ -192,10 +220,10 @@ fun ProductScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = {
-                        Text("পণ্যের নাম লিখে খুঁজুন...")
+                        Text(stringResource(R.string.product_search_hint))
                     },
                     leadingIcon = {
-                        Text("🔍")
+                        Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     },
                     trailingIcon = {
                         if (searchText.isNotEmpty()) {
@@ -448,6 +476,7 @@ fun ProductScreen(
                 }
             }
         )
+    }
     }
 }
 
