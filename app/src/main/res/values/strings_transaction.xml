@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_type">Account type</string>
+    <string name="transaction_income">Income</string>
+    <string name="transaction_expense">Expense</string>
+    <string name="transaction_amount_label">Amount (৳)</string>
+    <string name="transaction_amount_hint">e.g. 500</string>
+    <string name="transaction_date">Date</string>
+    <string name="transaction_category">Category</string>
+    <string name="transaction_category_select">Select a category</string>
+    <string name="transaction_add_category">+ Add a new category</string>
+    <string name="transaction_new_category">New category</string>
+    <string name="transaction_category_name">Category name</string>
+    <string name="transaction_add">Add</string>
+    <string name="transaction_note_label">Details / note (optional)</string>
+    <string name="transaction_saving">Saving…</string>
+    <string name="transaction_save_income">Save income</string>
+    <string name="transaction_save_expense">Save expense</string>
+    <string name="transaction_saved">Account saved.</string>
+    <string name="transaction_add_another">Add another account entry</string>
+    <string name="transaction_back_dashboard">Back to dashboard</string>
+    <string name="category_default_sale">Sale</string>
+    <string name="category_default_raw_materials">Raw materials</string>
+    <string name="category_default_transport">Transport</string>
+    <string name="category_default_other">Other</string>
+    <string name="category_default_rent">Rent</string>
+    <string name="category_default_salary">Salary</string>
+    <string name="category_default_wages">Wages</string>
+    <string name="category_default_electricity">Electricity</string>
+    <string name="category_default_gas">Gas</string>
+    <string name="category_default_packaging">Packaging</string>
+    <string name="category_default_delivery">Delivery</string>
+    <string name="cashbook_entry_cash_income">Cash income</string>
+    <string name="cashbook_entry_cash_expense">Cash expense</string>
+    <string name="cashbook_entry_due_collection">Due collection</string>
+    <string name="cashbook_entry_due_collection_from">Due collection - %1$s</string>
+    <string name="cashbook_entry_payable_payment">Payable payment</string>
+    <string name="cashbook_entry_payable_payment_to">Payable payment - %1$s</string>
+    <string name="cashbook_entry_owner_deposit">Owner deposit</string>
+    <string name="cashbook_entry_owner_withdrawal">Owner withdrawal</string>
+    <string name="cd_remove_product">Remove product</string>
+    <string name="app_about_title">Amar Hisab / আমার হিসাব</string>
+</resources>

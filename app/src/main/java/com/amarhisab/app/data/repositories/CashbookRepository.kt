@@ -1,6 +1,7 @@
 
 package com.amarhisab.app.data.repositories
 
+import com.amarhisab.app.R
 import com.amarhisab.app.data.database.AmarHisabDatabase
 import com.amarhisab.app.data.database.CashbookTotals
 import com.amarhisab.app.data.models.CashDirection
@@ -146,7 +147,11 @@ class CashbookRepository(
                 dayEntries.add(
                     CashbookEntry(
                         id = row.id,
-                        title = if (isIncome) "নগদ আয়" else "নগদ খরচ",
+                        titleRes = if (isIncome) {
+                            R.string.cashbook_entry_cash_income
+                        } else {
+                            R.string.cashbook_entry_cash_expense
+                        },
                         note = row.note,
                         amountPoisha = row.amountPoisha,
                         direction = if (isIncome) {
@@ -167,19 +172,17 @@ class CashbookRepository(
                 dayEntries.add(
                     CashbookEntry(
                         id = -row.id,
-                        title = if (isCollection) {
-                            if (row.partyName.isBlank()) {
-                                "বাকি আদায়"
-                            } else {
-                                "বাকি আদায় - ${row.partyName}"
-                            }
-                        } else {
-                            if (row.partyName.isBlank()) {
-                                "পাওনা পরিশোধ"
-                            } else {
-                                "পাওনা পরিশোধ - ${row.partyName}"
-                            }
+                        titleRes = when {
+                            isCollection && row.partyName.isBlank() ->
+                                R.string.cashbook_entry_due_collection
+                            isCollection ->
+                                R.string.cashbook_entry_due_collection_from
+                            row.partyName.isBlank() ->
+                                R.string.cashbook_entry_payable_payment
+                            else ->
+                                R.string.cashbook_entry_payable_payment_to
                         },
+                        titleArg = row.partyName.takeIf { it.isNotBlank() },
                         note = row.note,
                         amountPoisha = row.amountPoisha,
                         direction = if (isCollection) {
@@ -208,10 +211,10 @@ class CashbookRepository(
                     dayEntries.add(
                         CashbookEntry(
                             id = Long.MIN_VALUE + adjustment.id,
-                            title = if (isDeposit) {
-                                "মালিকের জমা"
+                            titleRes = if (isDeposit) {
+                                R.string.cashbook_entry_owner_deposit
                             } else {
-                                "মালিকের উত্তোলন"
+                                R.string.cashbook_entry_owner_withdrawal
                             },
                             note = adjustment.note,
                             amountPoisha = adjustment.amountPoisha,

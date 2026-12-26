@@ -2,6 +2,8 @@
 package com.amarhisab.app.viewmodels
 
 import androidx.lifecycle.ViewModel
+import com.amarhisab.app.R
+import com.amarhisab.app.ui.UiMessage
 import androidx.lifecycle.viewModelScope
 import com.amarhisab.app.data.models.Business
 import com.amarhisab.app.data.models.ExpenseCategory
@@ -38,7 +40,7 @@ data class TransactionEntryUiState(
     val noteText: String = "",
     val isSaving: Boolean = false,
     val saved: Boolean = false,
-    val message: String? = null
+    val message: UiMessage? = null
 )
 
 private data class TransactionEntryLists(
@@ -158,7 +160,7 @@ fun addCategory(name: String) {
 
     if (businessId == null || cleanName.isBlank()) {
         form.update {
-            it.copy(message = "ক্যাটাগরির নাম লিখুন।")
+            it.copy(message = UiMessage(R.string.message_category_name_required))
         }
         return
     }
@@ -184,7 +186,7 @@ fun addCategory(name: String) {
 
             is RepoResult.Failure -> {
                 form.update {
-                    it.copy(message = "ক্যাটাগরি যোগ করা যায়নি। নামটি যাচাই করুন।")
+                    it.copy(message = UiMessage(R.string.message_category_add_failed))
                 }
             }
         }
@@ -207,7 +209,7 @@ fun addCategory(name: String) {
         val businessId = state.businessId
         if (businessId == null) {
             form.update {
-                it.copy(message = "আগে একটি ব্যবসা তৈরি করুন।")
+                it.copy(message = UiMessage(R.string.message_create_business_first))
             }
             return
         }
@@ -215,14 +217,14 @@ fun addCategory(name: String) {
         val amount = Money.parse(current.amountText)
         if (amount == null || amount <= 0L) {
             form.update {
-                it.copy(message = "সঠিক টাকার পরিমাণ লিখুন।")
+                it.copy(message = UiMessage(R.string.message_enter_valid_amount))
             }
             return
         }
 
         if (current.noteText.length > 1000) {
             form.update {
-                it.copy(message = "নোটের পরিমাণ বেশি হয়েছে।")
+                it.copy(message = UiMessage(R.string.message_note_too_long))
             }
             return
         }
@@ -253,11 +255,14 @@ fun addCategory(name: String) {
                         it.copy(
                             isSaving = false,
                             saved = true,
-                            message = if (current.type == TransactionType.INCOME) {
-                                "আয় সফলভাবে সংরক্ষণ হয়েছে।"
-                            } else {
-                                "খরচ সফলভাবে সংরক্ষণ হয়েছে।"
-                            }
+                            message = UiMessage(
+                                if (current.type == TransactionType.INCOME) {
+                                    R.string.message_income_saved
+                                } else {
+                                    R.string.message_expense_saved
+                                },
+                                isSuccess = true
+                            )
                         )
                     }
                 }
@@ -266,7 +271,7 @@ fun addCategory(name: String) {
                     form.update {
                         it.copy(
                             isSaving = false,
-                            message = "হিসাব সংরক্ষণ করা যায়নি। তথ্য যাচাই করে আবার চেষ্টা করুন।"
+                            message = UiMessage(R.string.message_transaction_save_failed)
                         )
                     }
                 }

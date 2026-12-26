@@ -2,6 +2,8 @@
 package com.amarhisab.app.viewmodels
 
 import androidx.lifecycle.ViewModel
+import com.amarhisab.app.R
+import com.amarhisab.app.ui.UiMessage
 import androidx.lifecycle.viewModelScope
 import com.amarhisab.app.data.database.DueListItem
 import com.amarhisab.app.data.models.DueDirection
@@ -33,7 +35,7 @@ data class SupplierDueUiState(
     val totalDuePoisha: Long = 0L,
     val totalPaidPoisha: Long = 0L,
     val isSaving: Boolean = false,
-    val message: String? = null
+    val message: UiMessage? = null
 ) {
     val outstandingPoisha: Long
         get() = (totalDuePoisha - totalPaidPoisha).coerceAtLeast(0L)
@@ -47,7 +49,7 @@ class SupplierDueViewModel(
 ) : ViewModel() {
 
     private val operationState =
-        MutableStateFlow(false to null as String?)
+        MutableStateFlow(false to null as UiMessage?)
 
     val uiState: StateFlow<SupplierDueUiState> =
         appSettingsRepository.observeActiveBusiness()
@@ -109,7 +111,7 @@ class SupplierDueViewModel(
 
             if (amount == null) {
                 operationState.value =
-                    false to "টাকার পরিমাণ সঠিকভাবে লিখুন।"
+                    false to UiMessage(R.string.message_enter_amount_correctly)
                 return@launch
             }
 
@@ -128,11 +130,11 @@ class SupplierDueViewModel(
             ) {
                 is RepoResult.Success ->
                     operationState.value =
-                        false to "সাপ্লাইয়ারের বাকি সংরক্ষণ হয়েছে।"
+                        false to UiMessage(R.string.message_supplier_due_saved, isSuccess = true)
 
                 is RepoResult.Failure ->
                     operationState.value =
-                        false to "সংরক্ষণ করা যায়নি। নাম ও টাকার পরিমাণ যাচাই করুন।"
+                        false to UiMessage(R.string.message_supplier_due_save_failed)
             }
         }
     }
@@ -158,7 +160,7 @@ class SupplierDueViewModel(
 
             if (amount == null) {
                 operationState.value =
-                    false to "টাকার পরিমাণ সঠিকভাবে লিখুন।"
+                    false to UiMessage(R.string.message_enter_amount_correctly)
                 return@launch
             }
 
@@ -167,7 +169,7 @@ class SupplierDueViewModel(
                 ?.due?.paidPoisha ?: 0L
             if (amount < alreadyPaid) {
                 operationState.value =
-                    false to "বাকির পরিমাণ ইতিমধ্যে পরিশোধ করা টাকার চেয়ে কম দেওয়া যাবে না।"
+                    false to UiMessage(R.string.message_due_below_paid)
                 return@launch
             }
 
@@ -183,7 +185,7 @@ class SupplierDueViewModel(
             ) {
                 is RepoResult.Success ->
                     operationState.value =
-                        false to "সাপ্লাইয়ারের বাকির তথ্য আপডেট হয়েছে।"
+                        false to UiMessage(R.string.message_supplier_due_updated, isSuccess = true)
 
                 is RepoResult.Failure ->
                     operationState.value = false to when (result.error) {
@@ -191,12 +193,12 @@ class SupplierDueViewModel(
                             if (result.error.reason ==
                                 BlockReason.DUE_LINKED_TO_SALE
                             ) {
-                                "বিক্রির সঙ্গে যুক্ত বাকি এখান থেকে সম্পাদনা করা যায় না।"
+                                UiMessage(R.string.message_due_linked_to_sale)
                             } else {
-                                "বাকি সম্পাদনা করা যায়নি। নাম ও টাকার পরিমাণ যাচাই করুন।"
+                                UiMessage(R.string.message_supplier_due_update_failed)
                             }
                         else ->
-                            "বাকি সম্পাদনা করা যায়নি। নাম ও টাকার পরিমাণ যাচাই করুন।"
+                            UiMessage(R.string.message_supplier_due_update_failed)
                     }
             }
         }
@@ -216,7 +218,7 @@ class SupplierDueViewModel(
 
             if (amount == null) {
                 operationState.value =
-                    false to "পরিশোধের টাকার পরিমাণ সঠিক নয়।"
+                    false to UiMessage(R.string.message_payment_amount_invalid)
                 return@launch
             }
 
@@ -234,11 +236,11 @@ class SupplierDueViewModel(
             ) {
                 is RepoResult.Success ->
                     operationState.value =
-                        false to "টাকা পরিশোধের হিসাব সংরক্ষণ হয়েছে।"
+                        false to UiMessage(R.string.message_supplier_payment_saved, isSuccess = true)
 
                 is RepoResult.Failure ->
                     operationState.value =
-                        false to "পরিশোধ করা যায়নি। বাকি টাকার চেয়ে বেশি দেবেন না।"
+                        false to UiMessage(R.string.message_supplier_payment_failed)
             }
         }
     }

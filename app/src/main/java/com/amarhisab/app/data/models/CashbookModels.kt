@@ -1,6 +1,8 @@
 
 package com.amarhisab.app.data.models
 
+import androidx.annotation.StringRes
+
 enum class CashDirection {
     IN,
     OUT
@@ -14,7 +16,8 @@ enum class CashEntrySource {
 
 data class CashbookEntry(
     val id: Long,
-    val title: String,
+    @StringRes val titleRes: Int,
+    val titleArg: String? = null,
     val note: String = "",
     val amountPoisha: Long,
     val direction: CashDirection,

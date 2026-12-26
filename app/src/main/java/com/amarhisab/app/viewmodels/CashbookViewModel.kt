@@ -2,6 +2,8 @@
 package com.amarhisab.app.viewmodels
 
 import androidx.lifecycle.ViewModel
+import com.amarhisab.app.R
+import com.amarhisab.app.ui.UiMessage
 import androidx.lifecycle.viewModelScope
 import com.amarhisab.app.data.models.CashbookAdjustmentType
 import com.amarhisab.app.data.models.CashbookUiState
@@ -57,8 +59,8 @@ class CashbookViewModel(
             initialValue = CashbookUiState()
         )
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message
+    private val _message = MutableStateFlow<UiMessage?>(null)
+    val message: StateFlow<UiMessage?> = _message
 
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving
@@ -71,7 +73,7 @@ class CashbookViewModel(
         val businessId = activeBusinessId.value
 
         if (businessId == null || amountPoisha <= 0L) {
-            _message.value = "ব্যবসা বা টাকার পরিমাণ সঠিক নয়।"
+            _message.value = UiMessage(R.string.message_cashbook_invalid_business_amount)
             return
         }
 
@@ -85,16 +87,16 @@ class CashbookViewModel(
                     effectiveDate = selectedDate.value,
                     note = note
                 )
-                _message.value = "হিসাব সংরক্ষণ হয়েছে।"
+                _message.value = UiMessage(R.string.message_cashbook_saved, isSuccess = true)
             } catch (e: IllegalArgumentException) {
                 _message.value =
                     if (type == CashbookAdjustmentType.OPENING_BALANCE) {
-                        "প্রাথমিক নগদ ব্যালেন্স আগে যোগ করা হয়েছে।"
+                        UiMessage(R.string.message_cashbook_opening_exists)
                     } else {
-                        "টাকার পরিমাণ সঠিক নয়।"
+                        UiMessage(R.string.message_cashbook_amount_invalid)
                     }
             } catch (e: Exception) {
-                _message.value = "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
+                _message.value = UiMessage(R.string.message_cashbook_save_failed)
             } finally {
                 _isSaving.value = false
             }
@@ -110,7 +112,7 @@ class CashbookViewModel(
         val businessId = activeBusinessId.value
 
         if (businessId == null || adjustmentId <= 0L || amountPoisha <= 0L) {
-            _message.value = "তথ্য সঠিক নয়।"
+            _message.value = UiMessage(R.string.message_cashbook_details_invalid)
             return
         }
 
@@ -125,12 +127,12 @@ class CashbookViewModel(
                     note = note
                 )
                 _message.value = if (updated) {
-                    "হিসাব সংশোধন হয়েছে।"
+                    UiMessage(R.string.message_cashbook_updated, isSuccess = true)
                 } else {
-                    "এন্ট্রিটি পাওয়া যায়নি।"
+                    UiMessage(R.string.message_entry_not_found)
                 }
             } catch (e: Exception) {
-                _message.value = "সংশোধন করা যায়নি। আবার চেষ্টা করুন।"
+                _message.value = UiMessage(R.string.message_cashbook_update_failed)
             } finally {
                 _isSaving.value = false
             }
@@ -141,7 +143,7 @@ class CashbookViewModel(
         val businessId = activeBusinessId.value
 
         if (businessId == null || adjustmentId <= 0L) {
-            _message.value = "এন্ট্রিটি সঠিক নয়।"
+            _message.value = UiMessage(R.string.message_entry_invalid)
             return
         }
 
@@ -153,12 +155,12 @@ class CashbookViewModel(
                     adjustmentId = adjustmentId
                 )
                 _message.value = if (deleted) {
-                    "এন্ট্রি মুছে ফেলা হয়েছে।"
+                    UiMessage(R.string.message_cashbook_deleted, isSuccess = true)
                 } else {
-                    "এন্ট্রিটি পাওয়া যায়নি।"
+                    UiMessage(R.string.message_entry_not_found)
                 }
             } catch (e: Exception) {
-                _message.value = "মুছে ফেলা যায়নি। আবার চেষ্টা করুন।"
+                _message.value = UiMessage(R.string.message_cashbook_delete_failed)
             } finally {
                 _isSaving.value = false
             }

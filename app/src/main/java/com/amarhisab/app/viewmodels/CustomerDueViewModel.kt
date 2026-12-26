@@ -2,6 +2,8 @@
 package com.amarhisab.app.viewmodels
 
 import androidx.lifecycle.ViewModel
+import com.amarhisab.app.R
+import com.amarhisab.app.ui.UiMessage
 import androidx.lifecycle.viewModelScope
 import com.amarhisab.app.data.database.DueListItem
 import com.amarhisab.app.data.models.Customer
@@ -36,7 +38,7 @@ data class CustomerDueUiState(
     val customerDetails: List<Customer> = emptyList(),
     val dues: List<DueListItem> = emptyList(),
     val isSaving: Boolean = false,
-    val message: String? = null
+    val message: UiMessage? = null
 ) {
     val totalDuePoisha: Long
         get() = customers.sumOf { it.totalDuePoisha }
@@ -60,7 +62,7 @@ class CustomerDueViewModel(
 ) : ViewModel() {
 
     private val operationState =
-        MutableStateFlow(false to null as String?)
+        MutableStateFlow(false to null as UiMessage?)
 
     val uiState: StateFlow<CustomerDueUiState> =
         appSettingsRepository.observeActiveBusiness()
@@ -119,11 +121,11 @@ class CustomerDueViewModel(
             ) {
                 is RepoResult.Success ->
                     operationState.value =
-                        false to "নতুন কাস্টমার সংরক্ষণ হয়েছে।"
+                        false to UiMessage(R.string.message_customer_saved, isSuccess = true)
 
                 is RepoResult.Failure ->
                     operationState.value =
-                        false to "কাস্টমার সংরক্ষণ হয়নি। নাম ও মোবাইল নম্বর যাচাই করুন।"
+                        false to UiMessage(R.string.message_customer_save_failed)
             }
         }
     }
@@ -151,11 +153,11 @@ class CustomerDueViewModel(
             ) {
                 is RepoResult.Success ->
                     operationState.value =
-                        false to "কাস্টমারের তথ্য আপডেট হয়েছে।"
+                        false to UiMessage(R.string.message_customer_updated, isSuccess = true)
 
                 is RepoResult.Failure ->
                     operationState.value =
-                        false to "তথ্য আপডেট হয়নি। আবার চেষ্টা করুন।"
+                        false to UiMessage(R.string.message_customer_update_failed)
             }
         }
     }
@@ -175,7 +177,7 @@ class CustomerDueViewModel(
 
             if (amount == null) {
                 operationState.value =
-                    false to "বাকির টাকার পরিমাণ সঠিক নয়।"
+                    false to UiMessage(R.string.message_due_amount_invalid)
                 return@launch
             }
 
@@ -194,11 +196,11 @@ class CustomerDueViewModel(
             ) {
                 is RepoResult.Success ->
                     operationState.value =
-                        false to "কাস্টমারের বাকি সংরক্ষণ হয়েছে।"
+                        false to UiMessage(R.string.message_customer_due_saved, isSuccess = true)
 
                 is RepoResult.Failure ->
                     operationState.value =
-                        false to "বাকি সংরক্ষণ করা যায়নি। তথ্য যাচাই করুন।"
+                        false to UiMessage(R.string.message_due_save_failed)
             }
         }
     }
@@ -224,7 +226,7 @@ class CustomerDueViewModel(
 
             if (amount == null) {
                 operationState.value =
-                    false to "বাকির টাকার পরিমাণ সঠিক নয়।"
+                    false to UiMessage(R.string.message_due_amount_invalid)
                 return@launch
             }
 
@@ -233,7 +235,7 @@ class CustomerDueViewModel(
                 ?.due?.paidPoisha ?: 0L
             if (amount < alreadyReceived) {
                 operationState.value =
-                    false to "বাকির পরিমাণ ইতিমধ্যে আদায় হওয়া টাকার চেয়ে কম দেওয়া যাবে না।"
+                    false to UiMessage(R.string.message_due_below_received)
                 return@launch
             }
 
@@ -248,7 +250,7 @@ class CustomerDueViewModel(
             ) {
                 is RepoResult.Success ->
                     operationState.value =
-                        false to "বাকির তথ্য আপডেট হয়েছে।"
+                        false to UiMessage(R.string.message_due_updated, isSuccess = true)
 
                 is RepoResult.Failure ->
                     operationState.value = false to when (result.error) {
@@ -256,12 +258,12 @@ class CustomerDueViewModel(
                             if (result.error.reason ==
                                 BlockReason.DUE_LINKED_TO_SALE
                             ) {
-                                "বিক্রির সঙ্গে যুক্ত বাকি এখান থেকে সম্পাদনা করা যায় না।"
+                                UiMessage(R.string.message_due_linked_to_sale)
                             } else {
-                                "বাকি সম্পাদনা করা যায়নি। তথ্য যাচাই করুন।"
+                                UiMessage(R.string.message_due_update_failed)
                             }
                         else ->
-                            "বাকি সম্পাদনা করা যায়নি। তথ্য যাচাই করুন।"
+                            UiMessage(R.string.message_due_update_failed)
                     }
             }
         }
@@ -281,7 +283,7 @@ class CustomerDueViewModel(
 
             if (amount == null) {
                 operationState.value =
-                    false to "জমার টাকার পরিমাণ সঠিক নয়।"
+                    false to UiMessage(R.string.message_collection_amount_invalid)
                 return@launch
             }
 
@@ -299,11 +301,11 @@ class CustomerDueViewModel(
             ) {
                 is RepoResult.Success ->
                     operationState.value =
-                        false to "কাস্টমারের টাকা জমা সংরক্ষণ হয়েছে।"
+                        false to UiMessage(R.string.message_customer_collection_saved, isSuccess = true)
 
                 is RepoResult.Failure ->
                     operationState.value =
-                        false to "জমা করা যায়নি। পাওনার চেয়ে বেশি টাকা নেবেন না।"
+                        false to UiMessage(R.string.message_collection_save_failed)
             }
         }
     }

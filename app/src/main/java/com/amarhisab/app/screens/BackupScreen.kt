@@ -43,10 +43,6 @@ import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
-private val BackupGreen = Color(0xFF087443)
-private val BackupDarkGreen = Color(0xFF075B35)
-private val BackupPageBackground = Color(0xFFF7FAF8)
-private val BackupTextMuted = Color(0xFF78847C)
 
 private enum class BackupStatus { SUCCESS, ERROR }
 
@@ -86,8 +82,7 @@ fun BackupScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackupPageBackground)
-            .verticalScroll(rememberScrollState())
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
@@ -107,7 +102,7 @@ fun BackupScreen(
             stringResource(R.string.backup_title),
             fontSize = 27.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = BackupDarkGreen
+            color = MaterialTheme.colorScheme.primary
         )
 
         Spacer(Modifier.height(5.dp))
@@ -115,14 +110,20 @@ fun BackupScreen(
         Text(
             stringResource(R.string.backup_subtitle),
             fontSize = 13.sp,
-            color = BackupTextMuted
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Spacer(Modifier.height(22.dp))
 
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+        ) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(Modifier.padding(18.dp)) {
                 Text(
@@ -144,7 +145,7 @@ fun BackupScreen(
                         )
                     },
                     fontWeight = FontWeight.SemiBold,
-                    color = BackupDarkGreen
+                    color = MaterialTheme.colorScheme.primary
                 )
 
                 Spacer(Modifier.height(18.dp))
@@ -163,7 +164,7 @@ fun BackupScreen(
 
                 if (isExporting) {
                     Spacer(Modifier.height(14.dp))
-                    CircularProgressIndicator(color = BackupGreen)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.backup_saving))
                 }
@@ -173,7 +174,7 @@ fun BackupScreen(
                         Spacer(Modifier.height(14.dp))
                         Text(
                             stringResource(R.string.backup_success),
-                            color = BackupGreen,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -195,7 +196,9 @@ fun BackupScreen(
         Text(
             stringResource(R.string.backup_restore_note),
             fontSize = 13.sp,
-            color = BackupTextMuted
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Spacer(Modifier.height(16.dp))
+        }
     }
 }

@@ -86,6 +86,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amarhisab.app.R
+import com.amarhisab.app.ui.UiMessage
 import com.amarhisab.app.data.database.DueListItem
 import com.amarhisab.app.data.models.Customer
 import com.amarhisab.app.data.models.CustomerBalance
@@ -807,7 +808,7 @@ private fun CustomerDetailContent(
     onNewDue: () -> Unit,
     onCollect: (Long) -> Unit,
     onEditDue: (DueListItem) -> Unit,
-    message: String?,
+    message: UiMessage?,
     onDismissMessage: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1929,14 +1930,18 @@ internal fun EmptyDueCard(message: String) {
 
 @Composable
 internal fun DueMessageCard(
-    message: String,
+    message: UiMessage,
     onDismiss: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
+            containerColor = if (message.isSuccess) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.errorContainer
+            }
         )
     ) {
         Row(
@@ -1946,8 +1951,12 @@ internal fun DueMessageCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                message,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                stringResource(message.textRes),
+                color = if (message.isSuccess) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onErrorContainer
+                },
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = onDismiss) {

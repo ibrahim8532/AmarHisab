@@ -2,6 +2,8 @@
 package com.amarhisab.app.viewmodels
 
 import androidx.lifecycle.ViewModel
+import com.amarhisab.app.R
+import com.amarhisab.app.ui.UiMessage
 import androidx.lifecycle.viewModelScope
 import com.amarhisab.app.data.models.Product
 import com.amarhisab.app.data.models.ProductUnit
@@ -24,7 +26,7 @@ data class ProductUiState(
     val businessId: Long? = null,
     val products: List<Product> = emptyList(),
     val isSaving: Boolean = false,
-    val message: String? = null
+    val message: UiMessage? = null
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -34,7 +36,7 @@ class ProductViewModel(
 ) : ViewModel() {
 
     private val operationState =
-        MutableStateFlow(false to null as String?)
+        MutableStateFlow(false to null as UiMessage?)
 
     val uiState: StateFlow<ProductUiState> =
         appSettingsRepository.observeActiveBusiness()
@@ -83,7 +85,7 @@ class ProductViewModel(
         val businessId = uiState.value.businessId
 
         if (businessId == null) {
-            showMessage("আগে একটি ব্যবসা তৈরি করুন।")
+            showMessage(UiMessage(R.string.message_create_business_first))
             return
         }
 
@@ -100,7 +102,7 @@ class ProductViewModel(
 
             if (priceText.isNotBlank() && cleanPrice == null) {
                 operationState.value =
-                    false to "সঠিক টাকার পরিমাণ লিখুন।"
+                    false to UiMessage(R.string.message_enter_valid_amount)
                 return@launch
             }
 
@@ -114,12 +116,12 @@ class ProductViewModel(
             ) {
                 is RepoResult.Success -> {
                     operationState.value =
-                        false to "পণ্য সফলভাবে যোগ হয়েছে।"
+                        false to UiMessage(R.string.message_product_added, isSuccess = true)
                 }
 
                 is RepoResult.Failure -> {
                     operationState.value =
-                        false to "পণ্য যোগ করা যায়নি। নাম ও দাম যাচাই করুন।"
+                        false to UiMessage(R.string.message_product_add_failed)
                 }
             }
         }
@@ -133,7 +135,7 @@ class ProductViewModel(
         val businessId = uiState.value.businessId
 
         if (businessId == null || productId <= 0L) {
-            showMessage("পণ্যের তথ্য সঠিক নয়।")
+            showMessage(UiMessage(R.string.message_product_details_invalid))
             return
         }
 
@@ -150,7 +152,7 @@ class ProductViewModel(
 
             if (priceText.isNotBlank() && cleanPrice == null) {
                 operationState.value =
-                    false to "সঠিক টাকার পরিমাণ লিখুন।"
+                    false to UiMessage(R.string.message_enter_valid_amount)
                 return@launch
             }
 
@@ -164,12 +166,12 @@ class ProductViewModel(
             ) {
                 is RepoResult.Success -> {
                     operationState.value =
-                        false to "পণ্যের তথ্য সংশোধন হয়েছে।"
+                        false to UiMessage(R.string.message_product_updated, isSuccess = true)
                 }
 
                 is RepoResult.Failure -> {
                     operationState.value =
-                        false to "পণ্যের তথ্য সংশোধন করা যায়নি।"
+                        false to UiMessage(R.string.message_product_update_failed)
                 }
             }
         }
@@ -179,7 +181,7 @@ class ProductViewModel(
         val businessId = uiState.value.businessId
 
         if (businessId == null || productId <= 0L) {
-            showMessage("পণ্যের তথ্য সঠিক নয়।")
+            showMessage(UiMessage(R.string.message_product_details_invalid))
             return
         }
 
@@ -196,12 +198,12 @@ class ProductViewModel(
             ) {
                 is RepoResult.Success -> {
                     operationState.value =
-                        false to "পণ্য তালিকা থেকে সরানো হয়েছে।"
+                        false to UiMessage(R.string.message_product_removed, isSuccess = true)
                 }
 
                 is RepoResult.Failure -> {
                     operationState.value =
-                        false to "পণ্য মুছে ফেলা যায়নি।"
+                        false to UiMessage(R.string.message_product_delete_failed)
                 }
             }
         }
@@ -211,7 +213,7 @@ class ProductViewModel(
         operationState.value = false to null
     }
 
-    private fun showMessage(message: String) {
+    private fun showMessage(message: UiMessage) {
         operationState.value = false to message
     }
 }

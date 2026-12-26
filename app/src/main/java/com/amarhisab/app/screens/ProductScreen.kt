@@ -303,8 +303,7 @@ fun ProductScreen(
 
                         state.message?.let { message ->
                             item {
-                                val success = message.contains("হয়েছে") ||
-                                    message.contains("যোগ")
+val success = message.isSuccess
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(14.dp),
@@ -326,7 +325,7 @@ fun ProductScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = message,
+                                            text = stringResource(message.textRes),
                                             modifier = Modifier.weight(1f),
                                             color = if (success) {
                                                 MaterialTheme.colorScheme.onPrimaryContainer

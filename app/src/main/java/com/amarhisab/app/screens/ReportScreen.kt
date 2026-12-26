@@ -123,7 +123,6 @@ fun ReportScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
     ) {
         // ---------- Header ----------
         Box(
@@ -172,7 +171,13 @@ fun ReportScreen(
             }
         }
 
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
             // ---------- Period tabs ----------
             Row(
                 modifier = Modifier.fillMaxWidth(),

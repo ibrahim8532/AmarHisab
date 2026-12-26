@@ -235,15 +235,11 @@ fun CashbookScreen(
                     }
 
                     if (!showAdjustmentDialog) {
-                        message?.let { text ->
+                        message?.let { message ->
                             item {
                                 Text(
-                                    text = text,
-                                    color = if (
-                                        text.contains("সংরক্ষণ হয়েছে") ||
-                                        text.contains("সংশোধন হয়েছে") ||
-                                        text.contains("মুছে ফেলা হয়েছে")
-                                    ) {
+                                    text = stringResource(message.textRes),
+                                    color = if (message.isSuccess) {
                                         MaterialTheme.colorScheme.secondary
                                     } else {
                                         MaterialTheme.colorScheme.error
@@ -460,13 +456,10 @@ fun CashbookScreen(
                         )
                     }
 
-                    message?.let {
+                    message?.let { message ->
                         Text(
-                            text = it,
-                            color = if (
-                                it.contains("সংরক্ষণ হয়েছে") ||
-                                it.contains("সংশোধন হয়েছে")
-                            ) {
+                            text = stringResource(message.textRes),
+                            color = if (message.isSuccess) {
                                 MaterialTheme.colorScheme.secondary
                             } else {
                                 MaterialTheme.colorScheme.error
@@ -1273,7 +1266,9 @@ private fun CashEntryCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = entry.title,
+                        text = entry.titleArg?.let { party ->
+                            stringResource(entry.titleRes, party)
+                        } ?: stringResource(entry.titleRes),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,

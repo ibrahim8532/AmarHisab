@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_type">হিসাবের ধরন</string>
+    <string name="transaction_income">আয়</string>
+    <string name="transaction_expense">খরচ</string>
+    <string name="transaction_amount_label">টাকার পরিমাণ (৳)</string>
+    <string name="transaction_amount_hint">যেমন ৫০০</string>
+    <string name="transaction_date">তারিখ</string>
+    <string name="transaction_category">ক্যাটাগরি</string>
+    <string name="transaction_category_select">ক্যাটাগরি নির্বাচন করুন</string>
+    <string name="transaction_add_category">+ নতুন ক্যাটাগরি যোগ করুন</string>
+    <string name="transaction_new_category">নতুন ক্যাটাগরি</string>
+    <string name="transaction_category_name">ক্যাটাগরির নাম</string>
+    <string name="transaction_add">যোগ করুন</string>
+    <string name="transaction_note_label">বিবরণ / নোট (ঐচ্ছিক)</string>
+    <string name="transaction_saving">সংরক্ষণ হচ্ছে…</string>
+    <string name="transaction_save_income">আয় সংরক্ষণ করুন</string>
+    <string name="transaction_save_expense">খরচ সংরক্ষণ করুন</string>
+    <string name="transaction_saved">হিসাব সংরক্ষণ হয়েছে।</string>
+    <string name="transaction_add_another">আরেকটি হিসাব যোগ করুন</string>
+    <string name="transaction_back_dashboard">ড্যাশবোর্ডে ফিরে যান</string>
+    <string name="category_default_sale">বিক্রি</string>
+    <string name="category_default_raw_materials">কাঁচামাল</string>
+    <string name="category_default_transport">যাতায়াত</string>
+    <string name="category_default_other">অন্যান্য</string>
+    <string name="category_default_rent">ভাড়া</string>
+    <string name="category_default_salary">বেতন</string>
+    <string name="category_default_wages">মজুরি</string>
+    <string name="category_default_electricity">বিদ্যুৎ</string>
+    <string name="category_default_gas">গ্যাস</string>
+    <string name="category_default_packaging">প্যাকেজিং</string>
+    <string name="category_default_delivery">ডেলিভারি</string>
+    <string name="cashbook_entry_cash_income">নগদ আয়</string>
+    <string name="cashbook_entry_cash_expense">নগদ খরচ</string>
+    <string name="cashbook_entry_due_collection">বাকি আদায়</string>
+    <string name="cashbook_entry_due_collection_from">বাকি আদায় - %1$s</string>
+    <string name="cashbook_entry_payable_payment">পাওনা পরিশোধ</string>
+    <string name="cashbook_entry_payable_payment_to">পাওনা পরিশোধ - %1$s</string>
+    <string name="cashbook_entry_owner_deposit">মালিকের জমা</string>
+    <string name="cashbook_entry_owner_withdrawal">মালিকের উত্তোলন</string>
+    <string name="cd_remove_product">পণ্য সরান</string>
+    <string name="app_about_title">Amar Hisab / আমার হিসাব</string>
+</resources>

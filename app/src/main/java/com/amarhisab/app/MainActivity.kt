@@ -71,6 +71,8 @@ import com.amarhisab.app.data.models.AppSettings
 import com.amarhisab.app.screens.BackupScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import com.amarhisab.app.ui.categoryDisplayName
+import com.amarhisab.app.ui.paymentMethodLabel
 import com.amarhisab.app.ui.theme.AmarHisabTheme
 import com.amarhisab.app.ui.theme.AmarHisabColors
 import com.amarhisab.app.utils.Money
@@ -454,224 +456,6 @@ Surface(modifier = Modifier.fillMaxSize()) {
 }
 
 @Composable
-private fun DashboardScreen(
-    viewModel: DashboardViewModel,
-    onAddSale: () -> Unit,
-    onShowHistory: () -> Unit,
-    onShowCustomerDues: () -> Unit,
-    onShowSupplierDues: () -> Unit,
-    onShowReports: () -> Unit,
-    onShowCashbook: () -> Unit,
-    onShowProducts: () -> Unit
-) {
-    
-    val state by viewModel.uiState.collectAsState()
-
-    var businessName by rememberSaveable {
-        mutableStateOf("মোলা সিঙ্গারা")
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp)
-    ) {
-        Text("আমার হিসাব", style = MaterialTheme.typography.headlineLarge)
-        Text("আপনার ব্যবসার হিসাব এক জায়গায়")
-
-        Spacer(Modifier.height(22.dp))
-
-        if (state.isLoading) {
-            Text("হিসাব লোড হচ্ছে...")
-        } else if (!state.hasBusiness) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp)) {
-                    Text(
-                        "আপনার ব্যবসা তৈরি করুন",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-
-                    Spacer(Modifier.height(10.dp))
-
-                    OutlinedTextField(
-                        value = businessName,
-                        onValueChange = {
-                            businessName = it
-                            viewModel.clearSetupError()
-                        },
-                        label = { Text("ব্যবসার নাম") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-
-                    if (state.setupErrorRes != null) {
-                        Text(
-                            "ব্যবসার নাম সঠিক নয়। আবার চেষ্টা করুন।",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Button(
-                        onClick = {
-                            viewModel.createBusiness(
-                                businessName,
-                                DefaultNames(
-                                    incomeCategories = listOf("বিক্রি"),
-                                    expenseCategories = listOf(
-                                        "কাঁচামাল",
-                                        "যাতায়াত",
-                                        "অন্যান্য"
-                                    ),
-                                    products = listOf(
-                                        DefaultProduct("পুরি"),
-                                        DefaultProduct("মোলা সিঙ্গারা"),
-                                        DefaultProduct("পেঁয়াজ")
-                                    )
-                                )
-                            )
-                        },
-                        enabled = !state.isCreatingBusiness &&
-                            businessName.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            if (state.isCreatingBusiness)
-                                "তৈরি হচ্ছে..."
-                            else
-                                "ব্যবসা তৈরি করুন"
-                        )
-                    }
-                }
-            }
-        } else {
-            Text(
-                state.businessName.orEmpty(),
-                style = MaterialTheme.typography.titleLarge
-            )
-
-            Spacer(Modifier.height(16.dp))
-            Text("হিসাবের সারাংশ", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(10.dp))
-
-            SummaryCard("মোট আয়", formatTaka(state.totalIncomePoisha))
-            SummaryCard("মোট খরচ", formatTaka(state.totalExpensePoisha))
-            SummaryCard("বর্তমান ব্যালেন্স", formatTaka(state.balancePoisha))
-
-            SummaryCard(
-                "মোট বাকি ও ধার",
-                formatTaka(state.receivablesPoisha + state.payablesPoisha)
-            )
-
-            Spacer(Modifier.height(22.dp))
-            Text("দ্রুত হিসাব", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(10.dp))
-
-            Button(
-                onClick = onAddSale,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("বিক্রি যোগ করুন")
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            OutlinedButton(
-                onClick = onShowProducts,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("পণ্য ব্যবস্থাপনা")
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            OutlinedButton(
-                onClick = onShowCashbook,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("নগদ ক্যাশবুক")
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            OutlinedButton(
-                onClick = onShowHistory,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("আজকের বিক্রির তালিকা দেখুন")
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            OutlinedButton(
-                onClick = onShowCustomerDues,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("কাস্টমারের বাকি হিসাব")
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            OutlinedButton(
-                onClick = onShowSupplierDues,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("সাপ্লাইয়ারের দেনা ও পরিশোধ")
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            OutlinedButton(
-                onClick = onShowReports,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("দৈনিক ও মাসিক রিপোর্ট")
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        Text(
-            "Amar Hisab • বাংলাদেশি টাকা (৳)",
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            style = MaterialTheme.typography.bodySmall
-        )
-    }
-}
-
-@Composable
-private fun SummaryCard(
-    title: String,
-    amount: String
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(amount, style = MaterialTheme.typography.titleLarge)
-        }
-    }
-}
-
-// =====================================================================
-// New sale page
-// =====================================================================
-
-private enum class SalePaymentMode { CASH, CREDIT, PARTIAL }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 private fun SaleEntryScreen(
     viewModel: SaleFormViewModel,
     onBack: () -> Unit,
@@ -938,10 +722,12 @@ private fun SaleEntryScreen(
                                     }
                                 }
 
+                                val removeProductDescription =
+                                    stringResource(R.string.cd_remove_product)
                                 IconButton(
                                     onClick = { viewModel.removeProductLine(index) },
                                     modifier = Modifier.semantics {
-                                        contentDescription = "remove product"
+                                        contentDescription = removeProductDescription
                                     }
                                 ) {
                                     Icon(
@@ -1249,7 +1035,7 @@ private fun SaleEntryScreen(
                             ) {
                                 Text(
                                     stringResource(R.string.new_sale_payment_method) + ": " +
-                                        paymentLabel(state.paymentMethod)
+                                        paymentMethodLabel(state.paymentMethod)
                                 )
                             }
 
@@ -1259,7 +1045,7 @@ private fun SaleEntryScreen(
                             ) {
                                 PaymentMethod.values().forEach { method ->
                                     DropdownMenuItem(
-                                        text = { Text(paymentLabel(method)) },
+                                        text = { Text(paymentMethodLabel(method)) },
                                         onClick = {
                                             viewModel.onPaymentMethodSelected(method)
                                             paymentMenu = false
@@ -1281,7 +1067,7 @@ private fun SaleEntryScreen(
                             ) {
                                 Text(
                                     stringResource(R.string.new_sale_category) + ": " +
-                                        (selectedCategory?.name
+                                        (selectedCategory?.name?.let { categoryDisplayName(it) }
                                             ?: stringResource(R.string.new_sale_category_none))
                                 )
                             }
@@ -1299,7 +1085,7 @@ private fun SaleEntryScreen(
                                 )
                                 state.categories.forEach { category ->
                                     DropdownMenuItem(
-                                        text = { Text(category.name) },
+                                        text = { Text(categoryDisplayName(category.name)) },
                                         onClick = {
                                             viewModel.onCategorySelected(category.id)
                                             categoryMenu = false
@@ -1600,10 +1386,11 @@ private fun SaleTopBar(onBack: () -> Unit) {
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val backDescription = stringResource(R.string.cd_back)
             IconButton(
                 onClick = onBack,
                 modifier = Modifier.semantics {
-                    contentDescription = "back"
+                    contentDescription = backDescription
                 }
             ) {
                 Icon(
@@ -1825,7 +1612,6 @@ private fun SaleHistoryScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
     ) {
         GreenScreenHeader(
             title = stringResource(R.string.history_title),
@@ -1834,7 +1620,13 @@ private fun SaleHistoryScreen(
             onBack = onBack
         )
 
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -2173,7 +1965,10 @@ private fun SaleHistoryCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    stringResource(R.string.history_payment, sale.paymentMethod),
+                    stringResource(
+                        R.string.history_payment,
+                        paymentMethodLabel(sale.paymentMethod)
+                    ),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -2207,25 +2002,6 @@ private fun SaleHistoryCard(
             )
         }
     }
-}
-
-private fun paymentLabel(method: PaymentMethod): String =
-    when (method) {
-        PaymentMethod.CASH -> "ক্যাশ"
-        PaymentMethod.BKASH -> "বিকাশ"
-        PaymentMethod.NAGAD -> "নগদ (Nagad)"
-        PaymentMethod.ROCKET -> "রকেট"
-        PaymentMethod.BANK -> "ব্যাংক"
-        PaymentMethod.CARD -> "কার্ড"
-        PaymentMethod.OTHER -> "অন্যান্য"
-    }
-
-private fun formatTaka(poisha: Long): String {
-    val taka = BigDecimal.valueOf(poisha).movePointLeft(2)
-
-    return "৳ " + taka
-        .setScale(2, RoundingMode.HALF_UP)
-        .toPlainString()
 }
 
 private fun formatQuantity(quantityMilli: Long): String {
@@ -2354,7 +2130,6 @@ private fun MenuHubScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
     ) {
         GreenScreenHeader(
             title = stringResource(R.string.menu_title),
@@ -2364,7 +2139,11 @@ private fun MenuHubScreen(
         )
 
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items.forEach { item ->
@@ -2436,7 +2215,7 @@ private fun MenuHubScreen(
                     tint = MaterialTheme.colorScheme.primary
                 )
             },
-            title = { Text("Amar Hisab / আমার হিসাব") },
+            title = { Text(stringResource(R.string.app_about_title)) },
             text = {
                 Column {
                     Text(stringResource(R.string.menu_about_sub))

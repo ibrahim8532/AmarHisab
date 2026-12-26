@@ -97,7 +97,6 @@ fun BusinessSetupScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
     ) {
         // ---------- Header ----------
         Box(
@@ -147,7 +146,13 @@ fun BusinessSetupScreen(
             }
         }
 
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp)
+        ) {
             // ---------- Business type cards ----------
             options.chunked(2).forEach { rowOptions ->
                 Row(
