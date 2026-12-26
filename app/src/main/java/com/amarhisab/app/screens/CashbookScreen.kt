@@ -1,23 +1,79 @@
-
 package com.amarhisab.app.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.amarhisab.app.R
 import com.amarhisab.app.data.models.CashDirection
 import com.amarhisab.app.data.models.CashEntrySource
 import com.amarhisab.app.data.models.CashbookAdjustmentType
 import com.amarhisab.app.data.models.CashbookEntry
+import com.amarhisab.app.ui.theme.AmarHisabColors
 import com.amarhisab.app.utils.Money
 import com.amarhisab.app.viewmodels.CashbookViewModel
 import java.text.SimpleDateFormat
@@ -25,13 +81,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val CashGreen = Color(0xFF16834A)
-private val LightGreen = Color(0xFFEAF6EE)
-private val DarkGreen = Color(0xFF075D32)
-private val CashRed = Color(0xFFCE3737)
-private val PageBackground = Color(0xFFF8FBF8)
-private val CardBackground = Color.White
-private val SecondaryText = Color(0xFF737D75)
+private enum class CashbookTab { SUMMARY, IN, OUT, ADJUST }
 
 @Composable
 fun CashbookScreen(
@@ -42,6 +92,8 @@ fun CashbookScreen(
     val message by viewModel.message.collectAsState()
     val isSaving by viewModel.isSaving.collectAsState()
 
+    var tab by remember { mutableStateOf(CashbookTab.SUMMARY) }
+    var amountVisible by remember { mutableStateOf(true) }
     var showAdjustmentDialog by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<CashbookEntry?>(null) }
     var deletingEntry by remember { mutableStateOf<CashbookEntry?>(null) }
@@ -79,99 +131,41 @@ fun CashbookScreen(
         showAdjustmentDialog = true
     }
 
+    val entries = state.entries
+    val cashIncome = entries
+        .filter { it.source == CashEntrySource.TRANSACTION && it.direction == CashDirection.IN }
+        .sumOf { it.amountPoisha }
+    val dueCollection = entries
+        .filter { it.source == CashEntrySource.DUE_PAYMENT && it.direction == CashDirection.IN }
+        .sumOf { it.amountPoisha }
+    val cashExpense = entries
+        .filter { it.source == CashEntrySource.TRANSACTION && it.direction == CashDirection.OUT }
+        .sumOf { it.amountPoisha }
+    val payablePaid = entries
+        .filter { it.source == CashEntrySource.DUE_PAYMENT && it.direction == CashDirection.OUT }
+        .sumOf { it.amountPoisha }
+    val ownerDeposit = entries
+        .filter { it.source == CashEntrySource.OWNER_MOVEMENT && it.direction == CashDirection.IN }
+        .sumOf { it.amountPoisha }
+    val ownerWithdrawal = entries
+        .filter { it.source == CashEntrySource.OWNER_MOVEMENT && it.direction == CashDirection.OUT }
+        .sumOf { it.amountPoisha }
+    val netChange = state.summary.cashInPoisha - state.summary.cashOutPoisha
+
+    val visibleEntries = when (tab) {
+        CashbookTab.SUMMARY -> entries
+        CashbookTab.IN -> entries.filter { it.direction == CashDirection.IN }
+        CashbookTab.OUT -> entries.filter { it.direction == CashDirection.OUT }
+        CashbookTab.ADJUST ->
+            entries.filter { it.source == CashEntrySource.OWNER_MOVEMENT }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PageBackground)
-            .padding(horizontal = 18.dp)
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedButton(
-            onClick = onBack,
-            shape = RoundedCornerShape(30.dp),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = DarkGreen
-            )
-        ) {
-            Text("← ফিরে যান", fontSize = 16.sp)
-        }
-
-        Spacer(Modifier.height(18.dp))
-
-        Text(
-            text = "ক্যাশবুক",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            color = DarkGreen
-        )
-
-        Spacer(Modifier.height(4.dp))
-
-        Text(
-            text = "প্রতিদিনের নগদ টাকা আসা-যাওয়ার হিসাব",
-            color = SecondaryText,
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        DateNavigation(
-            dateMillis = state.selectedDateMillis,
-            onPrevious = viewModel::showPreviousDay,
-            onToday = viewModel::showToday,
-            onNext = viewModel::showNextDay
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Button(
-            onClick = {
-                openNewAdjustment(CashbookAdjustmentType.OPENING_BALANCE)
-            },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = DarkGreen
-            ),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Text("প্রাথমিক নগদ ব্যালেন্স যোগ করুন")
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(
-                onClick = {
-                    openNewAdjustment(CashbookAdjustmentType.OWNER_DEPOSIT)
-                },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = CashGreen
-                )
-            ) {
-                Text("মালিকের জমা")
-            }
-
-            OutlinedButton(
-                onClick = {
-                    openNewAdjustment(CashbookAdjustmentType.OWNER_WITHDRAWAL)
-                },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = CashRed
-                )
-            ) {
-                Text("মালিকের উত্তোলন")
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
+        CashbookTopBar(onBack = onBack)
 
         when {
             state.isLoading -> {
@@ -181,7 +175,9 @@ fun CashbookScreen(
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = CashGreen)
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
 
@@ -189,12 +185,13 @@ fun CashbookScreen(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "আগে একটি ব্যবসা তৈরি করুন।",
-                        color = SecondaryText
+                        stringResource(R.string.cashbook_no_business),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -204,91 +201,177 @@ fun CashbookScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp)
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 14.dp,
+                        bottom = 24.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
-                        OpeningBalanceCard(
-                            state.summary.openingBalancePoisha
+                        CashInHandCard(
+                            amountPoisha = state.summary.closingBalancePoisha,
+                            dateMillis = state.selectedDateMillis,
+                            visible = amountVisible,
+                            onToggleVisible = { amountVisible = !amountVisible }
                         )
                     }
 
                     item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            SmallBalanceCard(
-                                title = "নগদ জমা",
-                                amount = state.summary.cashInPoisha,
-                                isIncome = true,
-                                modifier = Modifier.weight(1f)
-                            )
+                        DateNavigation(
+                            dateMillis = state.selectedDateMillis,
+                            onPrevious = viewModel::showPreviousDay,
+                            onToday = viewModel::showToday,
+                            onNext = viewModel::showNextDay
+                        )
+                    }
 
-                            SmallBalanceCard(
-                                title = "নগদ খরচ",
-                                amount = state.summary.cashOutPoisha,
-                                isIncome = false,
-                                modifier = Modifier.weight(1f)
-                            )
+                    item {
+                        CashbookTabs(
+                            selected = tab,
+                            onSelect = { tab = it }
+                        )
+                    }
+
+                    if (!showAdjustmentDialog) {
+                        message?.let { text ->
+                            item {
+                                Text(
+                                    text = text,
+                                    color = if (
+                                        text.contains("সংরক্ষণ হয়েছে") ||
+                                        text.contains("সংশোধন হয়েছে") ||
+                                        text.contains("মুছে ফেলা হয়েছে")
+                                    ) {
+                                        MaterialTheme.colorScheme.secondary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
 
-                    item {
-                        ClosingBalanceCard(
-                            state.summary.closingBalancePoisha
-                        )
-                    }
-
-                    item {
-                        Text(
-                            text = "আজকের নগদ লেনদেন",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = DarkGreen
-                        )
-                    }
-
-                    if (state.entries.isEmpty()) {
-                        item {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = CardBackground
-                                ),
-                                shape = RoundedCornerShape(18.dp)
-                            ) {
-                                Column(
+                    when (tab) {
+                        CashbookTab.SUMMARY -> {
+                            item {
+                                CashFlowCard(
+                                    openingPoisha = state.summary.openingBalancePoisha,
+                                    cashIncomePoisha = cashIncome,
+                                    dueCollectionPoisha = dueCollection,
+                                    cashExpensePoisha = cashExpense,
+                                    payablePaidPoisha = payablePaid,
+                                    ownerDepositPoisha = ownerDeposit,
+                                    ownerWithdrawalPoisha = ownerWithdrawal,
+                                    netChangePoisha = netChange,
+                                    closingPoisha = state.summary.closingBalancePoisha
+                                )
+                            }
+                            item {
+                                Button(
+                                    onClick = { tab = CashbookTab.ADJUST },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(28.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = "কোনো লেনদেন নেই",
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = DarkGreen
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
                                     )
-
-                                    Spacer(Modifier.height(6.dp))
-
+                                ) {
+                                    Icon(
+                                        Icons.Default.Tune,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = "এই দিনে নগদ জমা বা খরচের হিসাব পাওয়া যায়নি।",
-                                        color = SecondaryText
+                                        stringResource(R.string.cashbook_adjust_button),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                         }
+
+                        CashbookTab.IN -> item {
+                            TotalCard(
+                                title = stringResource(R.string.cashbook_total_in),
+                                amountPoisha = state.summary.cashInPoisha,
+                                isIncome = true
+                            )
+                        }
+
+                        CashbookTab.OUT -> item {
+                            TotalCard(
+                                title = stringResource(R.string.cashbook_total_out),
+                                amountPoisha = state.summary.cashOutPoisha,
+                                isIncome = false
+                            )
+                        }
+
+                        CashbookTab.ADJUST -> item {
+                            AdjustmentActions(
+                                onOpeningBalance = {
+                                    openNewAdjustment(
+                                        CashbookAdjustmentType.OPENING_BALANCE
+                                    )
+                                },
+                                onOwnerDeposit = {
+                                    openNewAdjustment(
+                                        CashbookAdjustmentType.OWNER_DEPOSIT
+                                    )
+                                },
+                                onOwnerWithdrawal = {
+                                    openNewAdjustment(
+                                        CashbookAdjustmentType.OWNER_WITHDRAWAL
+                                    )
+                                }
+                            )
+                        }
+                    }
+
+                    item {
+                        Text(
+                            text = stringResource(
+                                if (tab == CashbookTab.ADJUST) {
+                                    R.string.cashbook_adjust_entries_title
+                                } else {
+                                    R.string.cashbook_entries_title
+                                }
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+
+                    if (visibleEntries.isEmpty()) {
+                        item {
+                            EmptyEntriesCard(
+                                message = stringResource(
+                                    if (entries.isEmpty()) {
+                                        R.string.cashbook_no_entries_day
+                                    } else {
+                                        R.string.cashbook_no_entries_tab
+                                    }
+                                )
+                            )
+                        }
                     } else {
                         items(
-                            items = state.entries,
+                            items = visibleEntries,
                             key = { it.id }
                         ) { entry ->
                             CashEntryCard(
                                 entry = entry,
-                                onEdit = {
-                                    openEditAdjustment(entry)
-                                },
+                                onEdit = { openEditAdjustment(entry) },
                                 onDelete = {
                                     if (entry.source == CashEntrySource.OWNER_MOVEMENT) {
                                         deletingEntry = entry
@@ -300,10 +383,10 @@ fun CashbookScreen(
 
                     item {
                         Text(
-                            text = "নোট: শুধু নগদ লেনদেন এখানে দেখানো হয়। বাকিতে বিক্রি বা কেনা হলে টাকা আদান-প্রদান না হওয়া পর্যন্ত ক্যাশবুকে যোগ হবে না।",
-                            color = SecondaryText,
+                            text = stringResource(R.string.cashbook_note_cash_only),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(vertical = 8.dp)
+                            modifier = Modifier.padding(vertical = 4.dp)
                         )
                     }
                 }
@@ -323,18 +406,20 @@ fun CashbookScreen(
             title = {
                 Text(
                     text = if (editingEntry != null) {
-                        "হিসাব সম্পাদনা"
+                        stringResource(R.string.cashbook_edit_entry)
                     } else {
-                        when (adjustmentType) {
-                            CashbookAdjustmentType.OPENING_BALANCE ->
-                                "প্রাথমিক নগদ ব্যালেন্স"
-                            CashbookAdjustmentType.OWNER_DEPOSIT ->
-                                "মালিকের জমা"
-                            CashbookAdjustmentType.OWNER_WITHDRAWAL ->
-                                "মালিকের উত্তোলন"
-                        }
+                        stringResource(
+                            when (adjustmentType) {
+                                CashbookAdjustmentType.OPENING_BALANCE ->
+                                    R.string.cashbook_add_opening_balance
+                                CashbookAdjustmentType.OWNER_DEPOSIT ->
+                                    R.string.cashbook_owner_deposit
+                                CashbookAdjustmentType.OWNER_WITHDRAWAL ->
+                                    R.string.cashbook_owner_withdrawal
+                            }
+                        )
                     },
-                    color = DarkGreen,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -348,7 +433,9 @@ fun CashbookScreen(
                             amountText = it
                             inputError = null
                         },
-                        label = { Text("টাকার পরিমাণ (৳)") },
+                        label = {
+                            Text(stringResource(R.string.cashbook_amount_label))
+                        },
                         singleLine = true,
                         enabled = !isSaving,
                         modifier = Modifier.fillMaxWidth()
@@ -357,15 +444,17 @@ fun CashbookScreen(
                     OutlinedTextField(
                         value = noteText,
                         onValueChange = { noteText = it },
-                        label = { Text("নোট (ঐচ্ছিক)") },
+                        label = {
+                            Text(stringResource(R.string.cashbook_note_label))
+                        },
                         singleLine = true,
                         enabled = !isSaving,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    inputError?.let {
+                    if (inputError != null) {
                         Text(
-                            text = it,
+                            text = stringResource(R.string.cashbook_amount_error),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -377,7 +466,11 @@ fun CashbookScreen(
                             color = if (
                                 it.contains("সংরক্ষণ হয়েছে") ||
                                 it.contains("সংশোধন হয়েছে")
-                            ) CashGreen else MaterialTheme.colorScheme.error,
+                            ) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -390,7 +483,7 @@ fun CashbookScreen(
                         val amount = Money.parse(amountText)
 
                         if (amount == null || amount <= 0L) {
-                            inputError = "সঠিক টাকার পরিমাণ লিখুন।"
+                            inputError = "amount"
                         } else {
                             inputError = null
                             val oldEntry = editingEntry
@@ -415,7 +508,15 @@ fun CashbookScreen(
                         }
                     }
                 ) {
-                    Text(if (isSaving) "সংরক্ষণ হচ্ছে..." else "সংরক্ষণ")
+                    Text(
+                        stringResource(
+                            if (isSaving) {
+                                R.string.cashbook_saving
+                            } else {
+                                R.string.cashbook_save
+                            }
+                        )
+                    )
                 }
             },
             dismissButton = {
@@ -427,7 +528,7 @@ fun CashbookScreen(
                         viewModel.clearMessage()
                     }
                 ) {
-                    Text("বাতিল")
+                    Text(stringResource(R.string.cashbook_cancel))
                 }
             }
         )
@@ -439,13 +540,10 @@ fun CashbookScreen(
                 deletingEntry = null
             },
             title = {
-                Text("এন্ট্রি মুছে ফেলবেন?")
+                Text(stringResource(R.string.cashbook_delete_title))
             },
             text = {
-                Text(
-                    "এই এন্ট্রিটি ক্যাশবুক থেকে সরানো হবে। " +
-                        "ডেটাবেসে এটি সফট-ডিলিট হিসেবে থাকবে।"
-                )
+                Text(stringResource(R.string.cashbook_delete_body))
             },
             confirmButton = {
                 TextButton(
@@ -455,7 +553,10 @@ fun CashbookScreen(
                         deletingEntry = null
                     }
                 ) {
-                    Text("হ্যাঁ, মুছুন", color = CashRed)
+                    Text(
+                        stringResource(R.string.cashbook_delete_confirm),
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             },
             dismissButton = {
@@ -464,10 +565,149 @@ fun CashbookScreen(
                         deletingEntry = null
                     }
                 ) {
-                    Text("বাতিল")
+                    Text(stringResource(R.string.cashbook_cancel))
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun CashbookTopBar(onBack: () -> Unit) {
+    Surface(shadowElevation = 4.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(AmarHisabColors.Green900, AmarHisabColors.Green700)
+                    )
+                )
+                .statusBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.cd_back),
+                    tint = Color.White
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.cashbook_title),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    stringResource(R.string.cashbook_subtitle),
+                    color = Color.White.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CashInHandCard(
+    amountPoisha: Long,
+    dateMillis: Long,
+    visible: Boolean,
+    onToggleVisible: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(AmarHisabColors.Green800, AmarHisabColors.Green600)
+                    )
+                )
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.AccountBalanceWallet,
+                    contentDescription = null,
+                    tint = Color(0xFFFFD54F),
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+
+            Spacer(Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.cashbook_cash_in_hand),
+                    color = Color.White.copy(alpha = 0.9f),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    if (visible) {
+                        Money.formatWithSymbol(amountPoisha, Locale.getDefault())
+                    } else {
+                        "••••••"
+                    },
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    SimpleDateFormat(
+                        "dd MMMM yyyy",
+                        Locale.getDefault()
+                    ).format(Date(dateMillis)),
+                    color = Color.White.copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            IconButton(onClick = onToggleVisible) {
+                Icon(
+                    imageVector = if (visible) {
+                        Icons.Default.Visibility
+                    } else {
+                        Icons.Default.VisibilityOff
+                    },
+                    contentDescription = stringResource(
+                        if (visible) {
+                            R.string.cashbook_hide_amount
+                        } else {
+                            R.string.cashbook_show_amount
+                        }
+                    ),
+                    tint = Color.White
+                )
+            }
+        }
     }
 }
 
@@ -478,137 +718,493 @@ private fun DateNavigation(
     onToday: () -> Unit,
     onNext: () -> Unit
 ) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onPrevious) {
+                Icon(
+                    Icons.Default.ChevronLeft,
+                    contentDescription = stringResource(
+                        R.string.cashbook_previous_day
+                    ),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = SimpleDateFormat(
+                            "dd MMM, yyyy",
+                            Locale.getDefault()
+                        ).format(Date(dateMillis)),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (!isToday(dateMillis)) {
+                    TextButton(
+                        onClick = onToday,
+                        contentPadding = PaddingValues(
+                            horizontal = 8.dp,
+                            vertical = 0.dp
+                        )
+                    ) {
+                        Text(
+                            stringResource(R.string.cashbook_today),
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            IconButton(
+                onClick = onNext,
+                enabled = !isToday(dateMillis)
+            ) {
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = stringResource(
+                        R.string.cashbook_next_day
+                    ),
+                    tint = if (isToday(dateMillis)) {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CashbookTabs(
+    selected: CashbookTab,
+    onSelect: (CashbookTab) -> Unit
+) {
+    val tabs = listOf(
+        CashbookTab.SUMMARY to R.string.cashbook_tab_summary,
+        CashbookTab.IN to R.string.cashbook_tab_in,
+        CashbookTab.OUT to R.string.cashbook_tab_out,
+        CashbookTab.ADJUST to R.string.cashbook_tab_adjust
+    )
+
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        OutlinedButton(
-            onClick = onPrevious,
-            shape = RoundedCornerShape(24.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp)
+        tabs.forEach { (tab, labelRes) ->
+            val isSelected = tab == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        }
+                    )
+                    .clickable(role = Role.Tab) { onSelect(tab) }
+                    .padding(horizontal = 4.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    stringResource(labelRes),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CashFlowCard(
+    openingPoisha: Long,
+    cashIncomePoisha: Long,
+    dueCollectionPoisha: Long,
+    cashExpensePoisha: Long,
+    payablePaidPoisha: Long,
+    ownerDepositPoisha: Long,
+    ownerWithdrawalPoisha: Long,
+    netChangePoisha: Long,
+    closingPoisha: Long
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("‹ আগের দিন", color = DarkGreen)
+            Text(
+                stringResource(R.string.cashbook_flow_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            FlowRow(
+                icon = Icons.Default.AccountBalanceWallet,
+                label = stringResource(R.string.cashbook_opening_balance),
+                amountPoisha = openingPoisha,
+                sign = "",
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                icon = Icons.AutoMirrored.Filled.TrendingUp,
+                label = stringResource(R.string.cashbook_cash_income),
+                amountPoisha = cashIncomePoisha,
+                sign = "+",
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            FlowRow(
+                icon = Icons.Default.Handshake,
+                label = stringResource(R.string.cashbook_due_collection),
+                amountPoisha = dueCollectionPoisha,
+                sign = "+",
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            if (ownerDepositPoisha != 0L) {
+                FlowRow(
+                    icon = Icons.Default.Add,
+                    label = stringResource(R.string.cashbook_owner_deposit),
+                    amountPoisha = ownerDepositPoisha,
+                    sign = "+",
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            FlowRow(
+                icon = Icons.Default.ReceiptLong,
+                label = stringResource(R.string.cashbook_cash_expense),
+                amountPoisha = cashExpensePoisha,
+                sign = "−",
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer
+            )
+            if (payablePaidPoisha != 0L) {
+                FlowRow(
+                    icon = Icons.Default.Payments,
+                    label = stringResource(R.string.cashbook_payable_paid),
+                    amountPoisha = payablePaidPoisha,
+                    sign = "−",
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+            if (ownerWithdrawalPoisha != 0L) {
+                FlowRow(
+                    icon = Icons.Default.Remove,
+                    label = stringResource(R.string.cashbook_owner_withdrawal),
+                    amountPoisha = ownerWithdrawalPoisha,
+                    sign = "−",
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            )
+
+            FlowRow(
+                icon = Icons.Default.Calculate,
+                label = stringResource(R.string.cashbook_net_change),
+                amountPoisha = kotlin.math.abs(netChangePoisha),
+                sign = if (netChangePoisha < 0) "−" else "+",
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                bold = true
+            )
+            FlowRow(
+                icon = Icons.Default.AccountBalanceWallet,
+                label = stringResource(R.string.cashbook_closing_balance),
+                amountPoisha = closingPoisha,
+                sign = "",
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                bold = true
+            )
+        }
+    }
+}
+
+@Composable
+private fun FlowRow(
+    icon: ImageVector,
+    label: String,
+    amountPoisha: Long,
+    sign: String,
+    containerColor: Color,
+    contentColor: Color,
+    bold: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(containerColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(19.dp)
+            )
         }
 
+        Spacer(Modifier.width(10.dp))
+
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(Modifier.width(8.dp))
+
+        Text(
+            sign + Money.formatWithSymbol(amountPoisha, Locale.getDefault()),
+            color = when (sign) {
+                "+" -> MaterialTheme.colorScheme.secondary
+                "−" -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurface
+            },
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun TotalCard(
+    title: String,
+    amountPoisha: Long,
+    isIncome: Boolean
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isIncome) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.errorContainer
+            }
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (isIncome) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onErrorContainer
+                },
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                (if (isIncome) "+" else "−") +
+                    Money.formatWithSymbol(amountPoisha, Locale.getDefault()),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (isIncome) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onErrorContainer
+                },
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun AdjustmentActions(
+    onOpeningBalance: () -> Unit,
+    onOwnerDeposit: () -> Unit,
+    onOwnerWithdrawal: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = onOpeningBalance,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Text(
+                stringResource(R.string.cashbook_add_opening_balance),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onOwnerDeposit,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.secondary
+                )
+            ) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(R.string.cashbook_owner_deposit),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            OutlinedButton(
+                onClick = onOwnerWithdrawal,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Icon(
+                    Icons.Default.Remove,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(R.string.cashbook_owner_withdrawal),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyEntriesCard(message: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
         Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = SimpleDateFormat(
-                    "dd MMM, yyyy",
-                    Locale("bn", "BD")
-                ).format(Date(dateMillis)),
-                fontWeight = FontWeight.Bold,
-                color = DarkGreen,
-                fontSize = 15.sp
-            )
-
-            TextButton(onClick = onToday) {
-                Text("আজ", color = CashGreen)
-            }
-        }
-
-        OutlinedButton(
-            onClick = onNext,
-            enabled = !isToday(dateMillis),
-            shape = RoundedCornerShape(24.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp)
-        ) {
-            Text("পরের দিন ›", color = DarkGreen)
-        }
-    }
-}
-
-@Composable
-private fun OpeningBalanceCard(amount: Long) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp)
-    ) {
-        Text(
-            text = "দিনের শুরুতে নগদ",
-            style = MaterialTheme.typography.titleMedium,
-            color = DarkGreen
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            text = Money.formatWithSymbol(amount, Locale("bn", "BD")),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            color = CashGreen
-        )
-    }
-}
-
-@Composable
-private fun SmallBalanceCard(
-    title: String,
-    amount: Long,
-    isIncome: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = CardBackground
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = DarkGreen
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            Text(
-                text = Money.formatWithSymbol(amount, Locale("bn", "BD")),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = if (isIncome) CashGreen else CashRed
-            )
-        }
-    }
-}
-
-@Composable
-private fun ClosingBalanceCard(amount: Long) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = LightGreen
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(22.dp)
-        ) {
-            Text(
-                text = "দিন শেষে হাতে নগদ",
-                style = MaterialTheme.typography.titleLarge,
+                text = stringResource(R.string.cashbook_no_entries),
                 fontWeight = FontWeight.SemiBold,
-                color = DarkGreen
+                color = MaterialTheme.colorScheme.onSurface
             )
-
-            Spacer(Modifier.height(10.dp))
-
+            Spacer(Modifier.height(6.dp))
             Text(
-                text = Money.formatWithSymbol(amount, Locale("bn", "BD")),
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = CashGreen
+                text = message,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -622,50 +1218,98 @@ private fun CashEntryCard(
 ) {
     val isIncome = entry.direction == CashDirection.IN
     val canEdit = entry.source == CashEntrySource.OWNER_MOVEMENT
+    val icon = when (entry.source) {
+        CashEntrySource.TRANSACTION ->
+            if (isIncome) {
+                Icons.AutoMirrored.Filled.TrendingUp
+            } else {
+                Icons.Default.ReceiptLong
+            }
+        CashEntrySource.DUE_PAYMENT -> Icons.Default.Handshake
+        CashEntrySource.OWNER_MOVEMENT -> Icons.Default.AccountBalanceWallet
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = CardBackground
-        )
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(17.dp)
+                .padding(14.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isIncome) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.errorContainer
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = if (isIncome) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        },
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = entry.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = DarkGreen
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
 
                     if (entry.note.isNotBlank()) {
-                        Spacer(Modifier.height(3.dp))
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = entry.note,
-                            color = SecondaryText,
-                            style = MaterialTheme.typography.bodySmall
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
 
                     Text(
                         text = SimpleDateFormat(
                             "hh:mm a",
-                            Locale("bn", "BD")
-                        ).format(Date(entry.dateMillis)),
-                        color = SecondaryText,
-                        style = MaterialTheme.typography.bodySmall
+                            Locale.getDefault()
+                        ).format(Date(entry.dateMillis)) + " • " +
+                            stringResource(
+                                R.string.cashbook_balance_after,
+                                Money.formatWithSymbol(
+                                    entry.balanceAfterPoisha,
+                                    Locale.getDefault()
+                                )
+                            ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -675,27 +1319,40 @@ private fun CashEntryCard(
                     text = (if (isIncome) "+" else "−") +
                         Money.formatWithSymbol(
                             entry.amountPoisha,
-                            Locale("bn", "BD")
+                            Locale.getDefault()
                         ),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (isIncome) CashGreen else CashRed
+                    color = if (isIncome) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             if (canEdit) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onEdit) {
-                        Text("সম্পাদনা", color = CashGreen)
+                        Text(
+                            stringResource(R.string.cashbook_edit),
+                            color = MaterialTheme.colorScheme.secondary
+                        )
                     }
 
                     TextButton(onClick = onDelete) {
-                        Text("মুছুন", color = CashRed)
+                        Text(
+                            stringResource(R.string.cashbook_delete),
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
