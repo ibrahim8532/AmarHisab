@@ -90,9 +90,6 @@
     <string name="history_time">সময়: %1$s</string>
     <string name="history_pick_title">তারিখ নির্বাচন করুন</string>
     <string name="history_pick_headline">বিক্রির তারিখ</string>
-    <string name="product_title">পণ্য ও স্টক</string>
-    <string name="product_subtitle">আপনার ব্যবসার পণ্য ও বিক্রির দাম পরিচালনা করুন</string>
-    <string name="product_search_hint">পণ্যের নাম লিখে খুঁজুন...</string>
     <string name="entry_income_title">নতুন আয় যোগ করুন</string>
     <string name="entry_expense_title">নতুন খরচ যোগ করুন</string>
     <string name="entry_loading">তথ্য লোড হচ্ছে...</string>

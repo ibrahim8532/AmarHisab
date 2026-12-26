@@ -2256,7 +2256,8 @@ private fun GreenScreenHeader(
                     listOf(AmarHisabColors.Green900, AmarHisabColors.Green700)
                 )
             )
-            .padding(horizontal = 8.dp, vertical = 14.dp)
+            .statusBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {

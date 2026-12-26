@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="product_title">পণ্য ও স্টক</string>
+    <string name="product_subtitle">আপনার ব্যবসার পণ্য ও বিক্রির দাম পরিচালনা করুন</string>
+    <string name="product_total_label">মোট পণ্য</string>
+    <string name="product_total_count">%1$d</string>
+    <string name="product_priced_label">দাম নির্ধারিত</string>
+    <string name="product_add">নতুন পণ্য যোগ করুন</string>
+    <string name="product_list_title">পণ্যের তালিকা (%1$d/%2$d)</string>
+    <string name="product_search_hint">পণ্যের নাম লিখে খুঁজুন...</string>
+    <string name="product_clear_search">খোঁজা মুছুন</string>
+    <string name="product_no_business">আগে একটি ব্যবসা তৈরি করুন।</string>
+    <string name="product_empty_title">এখনো কোনো পণ্য যোগ করা হয়নি।</string>
+    <string name="product_empty_subtitle">নতুন পণ্য যোগ করুন বোতামে চাপ দিন।</string>
+    <string name="product_not_found_title">কোনো পণ্য পাওয়া যায়নি।</string>
+    <string name="product_not_found_subtitle">অন্য নাম দিয়ে খুঁজে দেখুন।</string>
+    <string name="product_price_per_piece">প্রতি পিস: %1$s</string>
+    <string name="product_no_price">নির্ধারিত দাম নেই</string>
+    <string name="product_unit_piece">পিস</string>
+    <string name="product_edit">সম্পাদনা</string>
+    <string name="product_remove">সরান</string>
+    <string name="product_edit_title">পণ্য সম্পাদনা করুন</string>
+    <string name="product_price_hint">যেমন: ১০.০০</string>
+    <string name="product_price_optional_note">দাম না দিলে বিক্রির সময় হাতে দাম লিখতে পারবেন।</string>
+    <string name="product_error_name">পণ্যের নাম লিখুন।</string>
+    <string name="product_error_price">সঠিক টাকার পরিমাণ লিখুন।</string>
+    <string name="product_error_price_positive">দাম শূন্যের বেশি হতে হবে।</string>
+    <string name="product_saving">সংরক্ষণ হচ্ছে...</string>
+    <string name="product_save">সংরক্ষণ</string>
+    <string name="product_cancel">বাতিল</string>
+    <string name="product_ok">ঠিক আছে</string>
+    <string name="product_delete_confirm">হ্যাঁ, সরান</string>
+</resources>

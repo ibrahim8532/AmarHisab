@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="product_title">Products &amp; stock</string>
+    <string name="product_subtitle">Manage your products and sale prices</string>
+    <string name="product_total_label">Total products</string>
+    <string name="product_total_count">%1$d</string>
+    <string name="product_priced_label">With set price</string>
+    <string name="product_add">Add new product</string>
+    <string name="product_list_title">Product list (%1$d/%2$d)</string>
+    <string name="product_search_hint">Search by product name…</string>
+    <string name="product_clear_search">Clear search</string>
+    <string name="product_no_business">Create a business first.</string>
+    <string name="product_empty_title">No products added yet.</string>
+    <string name="product_empty_subtitle">Tap the add new product button.</string>
+    <string name="product_not_found_title">No product found.</string>
+    <string name="product_not_found_subtitle">Try searching with another name.</string>
+    <string name="product_price_per_piece">Per piece: %1$s</string>
+    <string name="product_no_price">No set price</string>
+    <string name="product_unit_piece">Piece</string>
+    <string name="product_edit">Edit</string>
+    <string name="product_remove">Remove</string>
+    <string name="product_edit_title">Edit product</string>
+    <string name="product_price_hint">Example: 10.00</string>
+    <string name="product_price_optional_note">If you do not set a price, you can type it during a sale.</string>
+    <string name="product_error_name">Write the product name.</string>
+    <string name="product_error_price">Write a correct amount.</string>
+    <string name="product_error_price_positive">The price must be more than zero.</string>
+    <string name="product_saving">Saving…</string>
+    <string name="product_save">Save</string>
+    <string name="product_cancel">Cancel</string>
+    <string name="product_ok">OK</string>
+    <string name="product_delete_confirm">Yes, remove</string>
+</resources>

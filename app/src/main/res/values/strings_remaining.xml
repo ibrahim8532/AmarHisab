@@ -90,9 +90,6 @@
     <string name="history_time">Time: %1$s</string>
     <string name="history_pick_title">Pick a date</string>
     <string name="history_pick_headline">Sale date</string>
-    <string name="product_title">Products &amp; stock</string>
-    <string name="product_subtitle">Manage your products and sale prices</string>
-    <string name="product_search_hint">Search by product name…</string>
     <string name="entry_income_title">Add new income</string>
     <string name="entry_expense_title">Add new expense</string>
     <string name="entry_loading">Loading…</string>
