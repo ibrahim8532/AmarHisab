@@ -56,7 +56,13 @@ data class SaleLineUiState(
     val productErrorRes: Int? = null,
     val quantityErrorRes: Int? = null,
     val priceErrorRes: Int? = null
-)
+) {
+    /** A completely untouched extra row: safe to ignore when saving. */
+    val isBlank: Boolean
+        get() = productId == null &&
+            quantityText.isBlank() &&
+            unitPriceText.isBlank()
+}
 
 /**
  * Everything displayed by the sale form.
@@ -233,10 +239,14 @@ class SaleFormViewModel(
                 )
             }
 
-            var total = 0L
-            var totalValid = saleLines.isNotEmpty()
+            // Completely blank extra rows are ignored, so adding a row
+            // and leaving it empty does not block the sale.
+            val filledLines = saleLines.filter { !it.isBlank }
 
-            for (line in saleLines) {
+            var total = 0L
+            var totalValid = filledLines.isNotEmpty()
+
+            for (line in filledLines) {
                 val amount = line.lineTotalPoisha
                 if (amount == null || amount <= 0L ||
                     amount > Validators.MAX_AMOUNT_POISHA - total
@@ -531,11 +541,19 @@ fun addCustomer(
         val state = uiState.value
         val businessId = state.businessId ?: return
 
+        // Ignore completely blank extra rows; they must not reach the
+        // database or block saving the filled rows.
+        val filledLines = current.lines.filter { line ->
+            !(line.productId == null &&
+                line.quantityText.isBlank() &&
+                line.unitPriceText.isBlank())
+        }
+
         val errors = mutableListOf<Boolean>()
         val validLines = mutableListOf<SaleLineInput>()
         var totalPoisha = 0L
 
-        for (line in current.lines) {
+        for (line in filledLines) {
             val product = state.products.firstOrNull {
                 it.id == line.productId
             }
@@ -574,8 +592,8 @@ fun addCustomer(
             }
         }
 
-        if (current.lines.isEmpty() || errors.any { it } ||
-            validLines.size != current.lines.size
+        if (filledLines.isEmpty() || errors.any { it } ||
+            validLines.size != filledLines.size
         ) {
             form.update {
                 it.copy(formErrorRes = R.string.error_out_of_range)
