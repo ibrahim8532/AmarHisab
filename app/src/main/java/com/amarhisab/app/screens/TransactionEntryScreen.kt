@@ -2,7 +2,10 @@
 package com.amarhisab.app.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +42,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
+import com.amarhisab.app.R
 import com.amarhisab.app.data.models.PaymentMethod
+import com.amarhisab.app.ui.theme.AmarHisabColors
 import com.amarhisab.app.data.models.TransactionType
 import com.amarhisab.app.viewmodels.TransactionEntryViewModel
 import java.text.SimpleDateFormat
@@ -98,27 +115,58 @@ var newCategoryName by rememberSaveable {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        OutlinedButton(
-            onClick = onBack,
-            modifier = Modifier.fillMaxWidth()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(AmarHisabColors.Green900, AmarHisabColors.Green700)
+                    )
+                )
+                .padding(horizontal = 8.dp, vertical = 14.dp)
         ) {
-            Text("← ফিরে যান")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_back),
+                        tint = Color.White
+                    )
+                }
+                Text(
+                    stringResource(
+                        if (isIncome) R.string.entry_income_title
+                        else R.string.entry_expense_title
+                    ),
+                    modifier = Modifier.weight(1f),
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2
+                )
+                Icon(
+                    if (isIncome) Icons.Default.TrendingUp else Icons.Default.Payments,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier
+                        .padding(end = 10.dp)
+                        .size(28.dp)
+                )
+            }
         }
 
-        Text(
-            if (isIncome) "নতুন আয় যোগ করুন" else "নতুন খরচ যোগ করুন",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
 
         if (state.isLoading) {
-            Text("তথ্য লোড হচ্ছে...")
+            Text(stringResource(R.string.entry_loading))
         } else if (state.businessId == null) {
-            Text("আগে একটি ব্যবসা তৈরি করুন।")
+            Text(stringResource(R.string.entry_no_business))
         } else if (state.saved) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -342,6 +390,7 @@ DropdownMenuItem(
         }
 
         Spacer(Modifier.height(12.dp))
+        }
     }
 
     if (categoryDialogOpen) {
@@ -433,4 +482,4 @@ private fun paymentMethodLabel(method: PaymentMethod): String =
         PaymentMethod.BANK -> "ব্যাংক"
         PaymentMethod.CARD -> "কার্ড"
         PaymentMethod.OTHER -> "অন্যান্য"
-    }
+            }
