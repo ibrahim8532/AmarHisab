@@ -686,6 +686,21 @@ private fun SaleEntryScreen(
     val credit = state.creditPoisha
     val creditNeedsCustomer = (credit ?: 0L) > 0L && state.selectedCustomerId == null
     val canShowForm = !state.isLoading && state.businessId != null && !state.saved
+
+    // Why saving is blocked, shown above the save button so a grey
+    // button never leaves the user guessing. Completely blank extra
+    // rows are ignored (the ViewModel skips them too).
+    val filledLines = state.saleLines.filter { !it.isBlank }
+    val saveBlockedReasonRes: Int? = when {
+        filledLines.isEmpty() -> R.string.new_sale_save_blocked_no_product
+        filledLines.any { it.productId == null } ->
+            R.string.new_sale_save_blocked_select_product
+        filledLines.any {
+            it.lineTotalPoisha == null || it.lineTotalPoisha <= 0L
+        } -> R.string.new_sale_save_blocked_quantity_price
+        creditNeedsCustomer -> R.string.new_sale_customer_required
+        else -> null
+    }
     val totalQuantityPieces = state.saleLines.sumOf { line ->
         (Quantity.parse(line.quantityText) ?: 0L) / 1000L
     }
@@ -1323,15 +1338,31 @@ private fun SaleEntryScreen(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 8.dp
             ) {
-                Button(
-                    onClick = viewModel::save,
-                    enabled = state.canSave && state.saleLines.isNotEmpty() &&
-                        state.saleLines.all { it.productId != null },
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .height(56.dp),
+                ) {
+                    if (saveBlockedReasonRes != null && !state.isSaving) {
+                        Text(
+                            stringResource(saveBlockedReasonRes),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp)
+                        )
+                    }
+
+                    Button(
+                        onClick = viewModel::save,
+                        enabled = state.canSave && saveBlockedReasonRes == null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -1354,6 +1385,7 @@ private fun SaleEntryScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    }
                 }
             }
         }
@@ -1521,17 +1553,19 @@ private fun PaymentModeButton(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 12.dp),
+                .padding(horizontal = 4.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(6.dp))
+            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
                 label,
                 color = content,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }

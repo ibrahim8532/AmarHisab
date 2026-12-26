@@ -40,6 +40,9 @@
     <string name="new_sale_note">নোট (ঐচ্ছিক)</string>
     <string name="new_sale_form_error">তথ্য সঠিক নয়। পরিমাণ, দাম ও তারিখ যাচাই করুন।</string>
     <string name="new_sale_save">বিক্রি সংরক্ষণ (%1$s)</string>
+    <string name="new_sale_save_blocked_no_product">সংরক্ষণ করতে অন্তত একটি পণ্য যোগ করুন</string>
+    <string name="new_sale_save_blocked_select_product">প্রতিটি সারিতে পণ্য বেছে নিন</string>
+    <string name="new_sale_save_blocked_quantity_price">প্রতিটি সারিতে পরিমাণ ও দাম ঠিক করুন</string>
     <string name="new_sale_saving">সংরক্ষণ হচ্ছে…</string>
     <string name="new_sale_saved_title">বিক্রির হিসাব সংরক্ষণ হয়েছে</string>
     <string name="new_sale_saved_total">মোট বিক্রি: %1$s</string>

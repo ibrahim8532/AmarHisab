@@ -40,6 +40,9 @@
     <string name="new_sale_note">Note (optional)</string>
     <string name="new_sale_form_error">Something is not right. Check quantity, price and date.</string>
     <string name="new_sale_save">Save sale (%1$s)</string>
+    <string name="new_sale_save_blocked_no_product">Add at least one product to save</string>
+    <string name="new_sale_save_blocked_select_product">Select a product in each row</string>
+    <string name="new_sale_save_blocked_quantity_price">Check the quantity and price in each row</string>
     <string name="new_sale_saving">Saving…</string>
     <string name="new_sale_saved_title">Sale saved</string>
     <string name="new_sale_saved_total">Total sale: %1$s</string>
