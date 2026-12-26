@@ -48,6 +48,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -59,6 +61,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,6 +95,9 @@ import com.amarhisab.app.viewmodels.CustomerDueViewModel
 import com.amarhisab.app.viewmodels.SupplierDueViewModel
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Date
 import java.util.Locale
 
@@ -117,6 +124,26 @@ fun CustomerDueScreen(
     var paymentDueId by remember { mutableStateOf<Long?>(null) }
     var showSupplierDialog by remember { mutableStateOf(false) }
     var supplierPaymentDueId by remember { mutableStateOf<Long?>(null) }
+    var editDueItem by remember { mutableStateOf<DueListItem?>(null) }
+    var editSupplierDueItem by remember { mutableStateOf<DueListItem?>(null) }
+    var showLinkedToSaleMessage by remember { mutableStateOf(false) }
+
+    // A due linked to a sale can not be edited here; explain instead of hiding.
+    fun requestEditDue(item: DueListItem) {
+        if (item.due.transactionId != null) {
+            showLinkedToSaleMessage = true
+        } else {
+            editDueItem = item
+        }
+    }
+
+    fun requestEditSupplierDue(item: DueListItem) {
+        if (item.due.transactionId != null) {
+            showLinkedToSaleMessage = true
+        } else {
+            editSupplierDueItem = item
+        }
+    }
 
     val selectedCustomer = state.customers.firstOrNull {
         it.customerId == selectedCustomerId
@@ -250,7 +277,8 @@ fun CustomerDueScreen(
                                         )
                                     ),
                                     selectedIndex = listTab.ordinal,
-                                    onSelect = { listTab = DueListTab.entries[it] }
+                                    onSelect = { listTab = DueListTab.entries[it] },
+                                    fontSize = 12
                                 )
                             }
 
@@ -325,7 +353,8 @@ fun CustomerDueScreen(
                             ) { item ->
                                 SupplierDueRow(
                                     item = item,
-                                    onPay = { supplierPaymentDueId = item.due.id }
+                                    onPay = { supplierPaymentDueId = item.due.id },
+                                    onEdit = { requestEditSupplierDue(item) }
                                 )
                             }
 
@@ -364,6 +393,7 @@ fun CustomerDueScreen(
                         showDueDialog = true
                     },
                     onCollect = { dueId -> paymentDueId = dueId },
+                    onEditDue = { item -> requestEditDue(item) },
                     message = state.message,
                     onDismissMessage = viewModel::clearMessage
                 )
@@ -483,6 +513,71 @@ fun CustomerDueScreen(
             }
         )
     }
+
+    editDueItem?.let { item ->
+        EditDueDialog(
+            item = item,
+            title = stringResource(R.string.custdue_edit_due_title),
+            amountLabel = stringResource(R.string.custdue_due_amount_label),
+            noteLabel = stringResource(R.string.custdue_note_optional_label),
+            paidHint = if (item.due.paidPoisha > 0) {
+                stringResource(
+                    R.string.custdue_already_received_hint,
+                    formatDueMoney(item.due.paidPoisha)
+                )
+            } else {
+                null
+            },
+            showPartyName = false,
+            partyNameLabel = "",
+            onDismiss = { editDueItem = null },
+            onSave = { _, amount, dueDateMillis, note ->
+                viewModel.updateCustomerDue(
+                    dueId = item.due.id,
+                    amountText = amount,
+                    dueDateMillis = dueDateMillis,
+                    note = note
+                )
+                editDueItem = null
+            }
+        )
+    }
+
+    editSupplierDueItem?.let { item ->
+        EditDueDialog(
+            item = item,
+            title = stringResource(R.string.supplier_edit_due_title),
+            amountLabel = stringResource(R.string.supplier_amount_label),
+            noteLabel = stringResource(R.string.supplier_note_label),
+            paidHint = if (item.due.paidPoisha > 0) {
+                stringResource(
+                    R.string.supplier_already_paid_hint,
+                    formatDueMoney(item.due.paidPoisha)
+                )
+            } else {
+                null
+            },
+            showPartyName = true,
+            partyNameLabel = stringResource(R.string.supplier_name_label),
+            onDismiss = { editSupplierDueItem = null },
+            onSave = { partyName, amount, dueDateMillis, note ->
+                supplierViewModel.updateSupplierDue(
+                    dueId = item.due.id,
+                    supplierName = partyName,
+                    amountText = amount,
+                    dueDateMillis = dueDateMillis,
+                    note = note
+                )
+                editSupplierDueItem = null
+            }
+        )
+    }
+
+    if (showLinkedToSaleMessage) {
+        LinkedToSaleDialog(
+            onDismiss = { showLinkedToSaleMessage = false }
+        )
+    }
 }
 
 @Composable
@@ -572,7 +667,7 @@ private fun CustomerDueRow(
                     onClick = onCollect,
                     shape = RoundedCornerShape(50),
                     contentPadding = PaddingValues(
-                        horizontal = 14.dp,
+                        horizontal = 10.dp,
                         vertical = 8.dp
                     ),
                     colors = ButtonDefaults.buttonColors(
@@ -596,6 +691,7 @@ private fun CustomerDueRow(
 internal fun SupplierDueRow(
     item: DueListItem,
     onPay: () -> Unit,
+    onEdit: () -> Unit,
     showTag: Boolean = true
 ) {
     val outstanding = item.outstandingPoisha.coerceAtLeast(0L)
@@ -664,12 +760,22 @@ internal fun SupplierDueRow(
                 )
             }
 
+            IconButton(onClick = onEdit) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = stringResource(
+                        R.string.custdue_edit
+                    ),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+
             if (outstanding > 0) {
                 Button(
                     onClick = onPay,
                     shape = RoundedCornerShape(50),
                     contentPadding = PaddingValues(
-                        horizontal = 14.dp,
+                        horizontal = 10.dp,
                         vertical = 8.dp
                     ),
                     colors = ButtonDefaults.buttonColors(
@@ -700,6 +806,7 @@ private fun CustomerDetailContent(
     onEdit: () -> Unit,
     onNewDue: () -> Unit,
     onCollect: (Long) -> Unit,
+    onEditDue: (DueListItem) -> Unit,
     message: String?,
     onDismissMessage: () -> Unit
 ) {
@@ -901,6 +1008,10 @@ private fun CustomerDetailContent(
                         .weight(1f)
                         .heightIn(min = 52.dp),
                     shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(
+                        horizontal = 8.dp,
+                        vertical = 8.dp
+                    ),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
@@ -909,11 +1020,12 @@ private fun CustomerDetailContent(
                     Icon(
                         Icons.Default.Add,
                         contentDescription = null,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(17.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         stringResource(R.string.custdue_new_due),
+                        fontSize = 14.sp,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -925,16 +1037,21 @@ private fun CustomerDetailContent(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(
+                        horizontal = 8.dp,
+                        vertical = 8.dp
+                    )
                 ) {
                     Icon(
                         Icons.Default.Handshake,
                         contentDescription = null,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(17.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         stringResource(R.string.custdue_collect_money),
+                        fontSize = 14.sp,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -960,7 +1077,8 @@ private fun CustomerDetailContent(
                         dues.forEach { item ->
                             CustomerDueHistoryCard(
                                 item = item,
-                                onReceive = { onCollect(item.due.id) }
+                                onReceive = { onCollect(item.due.id) },
+                                onEdit = { onEditDue(item) }
                             )
                         }
                     }
@@ -1311,7 +1429,8 @@ private fun CustomerInfoItem(
 @Composable
 private fun CustomerDueHistoryCard(
     item: DueListItem,
-    onReceive: () -> Unit
+    onReceive: () -> Unit,
+    onEdit: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1413,6 +1532,29 @@ private fun CustomerDueHistoryCard(
                 }
             }
 
+            item.due.dueDate?.let { dueDate ->
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(
+                            R.string.custdue_due_date_label,
+                            formatDueDate(dueDate)
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
             if (item.due.note.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -1422,42 +1564,79 @@ private fun CustomerDueHistoryCard(
                 )
             }
 
-            if (item.outstandingPoisha > 0) {
-                Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (item.outstandingPoisha > 0) {
+                    OutlinedButton(
+                        onClick = onReceive,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(30.dp),
+                        contentPadding = PaddingValues(
+                            horizontal = 8.dp,
+                            vertical = 8.dp
+                        )
+                    ) {
+                        Icon(
+                            Icons.Default.Payments,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            stringResource(R.string.custdue_collect_this),
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            stringResource(R.string.custdue_fully_collected),
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2
+                        )
+                    }
+                }
+
                 OutlinedButton(
-                    onClick = onReceive,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(30.dp)
+                    onClick = onEdit,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(30.dp),
+                    contentPadding = PaddingValues(
+                        horizontal = 12.dp,
+                        vertical = 8.dp
+                    )
                 ) {
                     Icon(
-                        Icons.Default.Payments,
+                        Icons.Default.Edit,
                         contentDescription = null,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(17.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
-                        stringResource(R.string.custdue_collect_this),
+                        stringResource(R.string.custdue_edit),
+                        fontSize = 14.sp,
                         maxLines = 1,
                         softWrap = false
-                    )
-                }
-            } else {
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        stringResource(R.string.custdue_fully_collected),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -1564,21 +1743,20 @@ internal fun DueSummaryCard(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     icon,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(5.dp))
                 Text(
                     title,
-                    style = MaterialTheme.typography.bodyMedium,
+                    fontSize = 13.sp,
                     color = contentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -1628,7 +1806,7 @@ internal fun DueTabRow(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 11.dp),
+                        .padding(horizontal = 2.dp, vertical = 11.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -1785,7 +1963,7 @@ internal fun formatDueMoney(poisha: Long): String =
 internal fun formatDueCount(count: Int): String =
     NumberFormat.getIntegerInstance(Locale.getDefault()).format(count)
 
-private fun formatDueDate(millis: Long): String =
+internal fun formatDueDate(millis: Long): String =
     SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(millis))
 
 private fun formatDueTime(millis: Long): String =
@@ -2091,6 +2269,209 @@ internal fun AddSupplierDueDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.custdue_cancel))
+            }
+        }
+    )
+}
+
+/**
+ * Edit dialog for one due-history entry: amount, optional due date and note
+ * (plus the supplier name for supplier dues). Saving goes through
+ * DueRepository.updateDue in the ViewModels; a due linked to a sale never
+ * reaches this dialog.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun EditDueDialog(
+    item: DueListItem,
+    title: String,
+    amountLabel: String,
+    noteLabel: String,
+    paidHint: String?,
+    showPartyName: Boolean,
+    partyNameLabel: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String, Long?, String) -> Unit
+) {
+    var partyName by remember(item.due.id) {
+        mutableStateOf(item.due.partyName)
+    }
+    var amount by remember(item.due.id) {
+        mutableStateOf(
+            Money.toBigDecimal(item.due.principalPoisha)
+                .stripTrailingZeros()
+                .toPlainString()
+        )
+    }
+    var note by remember(item.due.id) { mutableStateOf(item.due.note) }
+    var dueDateMillis by remember(item.due.id) {
+        mutableStateOf(item.due.dueDate)
+    }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                if (showPartyName) {
+                    OutlinedTextField(
+                        value = partyName,
+                        onValueChange = { partyName = it },
+                        label = { Text(partyNameLabel) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it },
+                    label = { Text(amountLabel) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal
+                    )
+                )
+                paidHint?.let { hint ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.custdue_due_date_optional),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { showDatePicker = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(
+                            horizontal = 10.dp,
+                            vertical = 10.dp
+                        )
+                    ) {
+                        Icon(
+                            Icons.Default.CalendarMonth,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            dueDateMillis?.let { formatDueDate(it) }
+                                ?: stringResource(
+                                    R.string.custdue_no_due_date
+                                ),
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    if (dueDateMillis != null) {
+                        IconButton(onClick = { dueDateMillis = null }) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = stringResource(
+                                    R.string.custdue_clear_due_date
+                                )
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text(noteLabel) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(partyName, amount, dueDateMillis, note)
+                },
+                enabled = amount.isNotBlank() &&
+                    (!showPartyName || partyName.isNotBlank())
+            ) {
+                Text(stringResource(R.string.custdue_update))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.custdue_cancel))
+            }
+        }
+    )
+
+    if (showDatePicker) {
+        // The Material date picker works in UTC midnights; the due date is
+        // stored as local start-of-day, like the sale credit due date.
+        val zone = ZoneId.systemDefault()
+        val initialPickerMillis = dueDateMillis?.let { millis ->
+            Instant.ofEpochMilli(millis)
+                .atZone(zone)
+                .toLocalDate()
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant()
+                .toEpochMilli()
+        }
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initialPickerMillis
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        dueDateMillis = datePickerState.selectedDateMillis
+                            ?.let { pickerMillis ->
+                                Instant.ofEpochMilli(pickerMillis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                                    .atStartOfDay(zone)
+                                    .toInstant()
+                                    .toEpochMilli()
+                            }
+                        showDatePicker = false
+                    }
+                ) { Text(stringResource(R.string.action_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+}
+
+@Composable
+internal fun LinkedToSaleDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.custdue_cannot_edit_title)) },
+        text = {
+            Text(stringResource(R.string.custdue_linked_to_sale_message))
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text(stringResource(R.string.custdue_ok))
             }
         }
     )

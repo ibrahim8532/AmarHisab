@@ -66,6 +66,14 @@
     <string name="custdue_note_label">বিবরণ: %1$s</string>
     <string name="custdue_collect_this">টাকা আদায় করুন</string>
     <string name="custdue_fully_collected">সম্পূর্ণ টাকা আদায় হয়েছে</string>
+    <string name="custdue_edit_due_title">বাকি সম্পাদনা</string>
+    <string name="custdue_due_date_optional">বাকি পরিশোধের তারিখ (ঐচ্ছিক)</string>
+    <string name="custdue_no_due_date">তারিখ দেওয়া হয়নি</string>
+    <string name="custdue_clear_due_date">তারিখ মুছুন</string>
+    <string name="custdue_due_date_label">পরিশোধের তারিখ: %1$s</string>
+    <string name="custdue_already_received_hint">ইতিমধ্যে আদায় হয়েছে: %1$s। পরিমাণ এর চেয়ে কম দেওয়া যাবে না।</string>
+    <string name="custdue_cannot_edit_title">সম্পাদনা করা যাবে না</string>
+    <string name="custdue_linked_to_sale_message">বিক্রির সঙ্গে যুক্ত বাকি এখান থেকে সম্পাদনা করা যায় না।</string>
 
     <string name="custdue_add_customer_title">নতুন কাস্টমার</string>
     <string name="custdue_edit_customer_title">কাস্টমারের তথ্য সম্পাদনা</string>
@@ -99,4 +107,6 @@
     <string name="supplier_pay_title">সাপ্লায়ারকে টাকা দিন</string>
     <string name="supplier_pay_amount_label">কত টাকা দিলেন? (৳)</string>
     <string name="supplier_save_payment">পরিশোধ সংরক্ষণ</string>
+    <string name="supplier_edit_due_title">সাপ্লায়ারের বাকি সম্পাদনা</string>
+    <string name="supplier_already_paid_hint">ইতিমধ্যে পরিশোধ হয়েছে: %1$s। পরিমাণ এর চেয়ে কম দেওয়া যাবে না।</string>
 </resources>

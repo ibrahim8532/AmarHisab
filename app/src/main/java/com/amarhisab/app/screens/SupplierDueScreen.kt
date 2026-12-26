@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.Card
@@ -28,6 +29,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -40,7 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.amarhisab.app.R
+import com.amarhisab.app.data.database.DueListItem
 import com.amarhisab.app.viewmodels.SupplierDueViewModel
 
 @Composable
@@ -53,6 +57,8 @@ fun SupplierDueScreen(
     var searchText by remember { mutableStateOf("") }
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedDueId by remember { mutableStateOf<Long?>(null) }
+    var editDueItem by remember { mutableStateOf<DueListItem?>(null) }
+    var showLinkedToSaleMessage by remember { mutableStateOf(false) }
 
     val query = searchText.trim()
     val visibleDues = state.dues.filter {
@@ -232,7 +238,14 @@ fun SupplierDueScreen(
                         items(visibleDues, key = { it.due.id }) { item ->
                             SupplierDueDetailRow(
                                 item = item,
-                                onPay = { selectedDueId = item.due.id }
+                                onPay = { selectedDueId = item.due.id },
+                                onEdit = {
+                                    if (item.due.transactionId != null) {
+                                        showLinkedToSaleMessage = true
+                                    } else {
+                                        editDueItem = item
+                                    }
+                                }
                             )
                         }
 
@@ -297,12 +310,49 @@ fun SupplierDueScreen(
             }
         )
     }
+
+    editDueItem?.let { item ->
+        EditDueDialog(
+            item = item,
+            title = stringResource(R.string.supplier_edit_due_title),
+            amountLabel = stringResource(R.string.supplier_amount_label),
+            noteLabel = stringResource(R.string.supplier_note_label),
+            paidHint = if (item.due.paidPoisha > 0) {
+                stringResource(
+                    R.string.supplier_already_paid_hint,
+                    formatDueMoney(item.due.paidPoisha)
+                )
+            } else {
+                null
+            },
+            showPartyName = true,
+            partyNameLabel = stringResource(R.string.supplier_name_label),
+            onDismiss = { editDueItem = null },
+            onSave = { partyName, amount, dueDateMillis, note ->
+                viewModel.updateSupplierDue(
+                    dueId = item.due.id,
+                    supplierName = partyName,
+                    amountText = amount,
+                    dueDateMillis = dueDateMillis,
+                    note = note
+                )
+                editDueItem = null
+            }
+        )
+    }
+
+    if (showLinkedToSaleMessage) {
+        LinkedToSaleDialog(
+            onDismiss = { showLinkedToSaleMessage = false }
+        )
+    }
 }
 
 @Composable
 private fun SupplierDueDetailRow(
-    item: com.amarhisab.app.data.database.DueListItem,
-    onPay: () -> Unit
+    item: DueListItem,
+    onPay: () -> Unit,
+    onEdit: () -> Unit
 ) {
     val outstanding = item.outstandingPoisha.coerceAtLeast(0L)
     Card(
@@ -379,23 +429,72 @@ private fun SupplierDueDetailRow(
                 }
             )
 
-            if (outstanding > 0) {
-                Spacer(Modifier.height(4.dp))
-                androidx.compose.material3.OutlinedButton(
-                    onClick = onPay,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(30.dp)
+            item.due.dueDate?.let { dueDate ->
+                Text(
+                    stringResource(
+                        R.string.custdue_due_date_label,
+                        formatDueDate(dueDate)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (outstanding > 0) {
+                    OutlinedButton(
+                        onClick = onPay,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(30.dp),
+                        contentPadding = PaddingValues(
+                            horizontal = 8.dp,
+                            vertical = 8.dp
+                        )
+                    ) {
+                        Icon(
+                            Icons.Default.Payments,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(
+                            stringResource(R.string.supplier_pay_button),
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+
+                OutlinedButton(
+                    onClick = onEdit,
+                    modifier = Modifier.height(48.dp),
+                    shape = RoundedCornerShape(30.dp),
+                    contentPadding = PaddingValues(
+                        horizontal = 12.dp,
+                        vertical = 8.dp
+                    )
                 ) {
                     Icon(
-                        Icons.Default.Payments,
+                        Icons.Default.Edit,
                         contentDescription = null,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(17.dp)
                     )
-                    Spacer(Modifier.size(8.dp))
+                    Spacer(Modifier.size(5.dp))
                     Text(
-                        stringResource(R.string.supplier_pay_button),
+                        stringResource(R.string.custdue_edit),
+                        fontSize = 14.sp,
                         maxLines = 1,
                         softWrap = false
                     )

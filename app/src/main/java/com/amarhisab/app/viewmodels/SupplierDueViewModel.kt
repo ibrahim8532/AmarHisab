@@ -10,8 +10,10 @@ import com.amarhisab.app.data.models.PaymentMethod
 import com.amarhisab.app.data.repositories.AppSettingsRepository
 import com.amarhisab.app.data.repositories.DueInput
 import com.amarhisab.app.data.repositories.DueRepository
+import com.amarhisab.app.data.repositories.BlockReason
 import com.amarhisab.app.data.repositories.PaymentInput
 import com.amarhisab.app.data.repositories.PaymentRepository
+import com.amarhisab.app.data.repositories.RepoError
 import com.amarhisab.app.data.repositories.RepoResult
 import com.amarhisab.app.data.repositories.Validators
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -131,6 +133,71 @@ class SupplierDueViewModel(
                 is RepoResult.Failure ->
                     operationState.value =
                         false to "সংরক্ষণ করা যায়নি। নাম ও টাকার পরিমাণ যাচাই করুন।"
+            }
+        }
+    }
+
+    /**
+     * Edits a supplier due: supplier name, amount, due date and note.
+     * The new amount can not be below what has already been paid.
+     */
+    fun updateSupplierDue(
+        dueId: Long,
+        supplierName: String,
+        amountText: String,
+        dueDateMillis: Long?,
+        note: String
+    ) {
+        val businessId = uiState.value.businessId ?: return
+        if (operationState.value.first) return
+
+        viewModelScope.launch {
+            operationState.value = true to null
+
+            val amount = Validators.amountText(amountText).getOrNull()
+
+            if (amount == null) {
+                operationState.value =
+                    false to "টাকার পরিমাণ সঠিকভাবে লিখুন।"
+                return@launch
+            }
+
+            val alreadyPaid = uiState.value.dues
+                .firstOrNull { it.due.id == dueId }
+                ?.due?.paidPoisha ?: 0L
+            if (amount < alreadyPaid) {
+                operationState.value =
+                    false to "বাকির পরিমাণ ইতিমধ্যে পরিশোধ করা টাকার চেয়ে কম দেওয়া যাবে না।"
+                return@launch
+            }
+
+            when (
+                val result = dueRepository.updateDue(
+                    businessId = businessId,
+                    dueId = dueId,
+                    principalPoisha = amount,
+                    partyName = supplierName,
+                    dueDate = dueDateMillis,
+                    note = note
+                )
+            ) {
+                is RepoResult.Success ->
+                    operationState.value =
+                        false to "সাপ্লাইয়ারের বাকির তথ্য আপডেট হয়েছে।"
+
+                is RepoResult.Failure ->
+                    operationState.value = false to when (result.error) {
+                        is RepoError.Blocked ->
+                            if (result.error.reason ==
+                                BlockReason.DUE_LINKED_TO_SALE
+                            ) {
+                                "বিক্রির সঙ্গে যুক্ত বাকি এখান থেকে সম্পাদনা করা যায় না।"
+                            } else {
+                                "বাকি সম্পাদনা করা যায়নি। নাম ও টাকার পরিমাণ যাচাই করুন।"
+                            }
+                        else ->
+                            "বাকি সম্পাদনা করা যায়নি। নাম ও টাকার পরিমাণ যাচাই করুন।"
+                    }
             }
         }
     }
