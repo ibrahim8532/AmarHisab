@@ -1,16 +1,47 @@
-
 package com.amarhisab.app.screens
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.amarhisab.app.R
 import com.amarhisab.app.viewmodels.SupplierDueViewModel
-import java.math.BigDecimal
-import java.math.RoundingMode
 
 @Composable
 fun SupplierDueScreen(
@@ -19,118 +50,227 @@ fun SupplierDueScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
 
+    var searchText by remember { mutableStateOf("") }
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedDueId by remember { mutableStateOf<Long?>(null) }
-    var paymentAmount by remember { mutableStateOf("") }
 
-    Column(
+    val query = searchText.trim()
+    val visibleDues = state.dues.filter {
+        query.isEmpty() ||
+            it.due.partyName.contains(query, ignoreCase = true) ||
+            it.due.note.contains(query, ignoreCase = true)
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        OutlinedButton(onClick = onBack) {
-            Text("← ফিরে যান")
-        }
+        Column(modifier = Modifier.fillMaxSize()) {
+            DueTopBar(
+                title = stringResource(R.string.supplier_title),
+                subtitle = stringResource(R.string.supplier_subtitle),
+                onBack = onBack
+            )
 
-        Spacer(Modifier.height(16.dp))
-
-        Text(
-            "সাপ্লাইয়ারের দেনা",
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        when {
-            state.isLoading -> CircularProgressIndicator()
-
-            state.businessId == null -> Text("আগে একটি ব্যবসা তৈরি করুন।")
-
-            else -> {
-                SummaryCard("মোট কেনার বাকি", formatTaka(state.totalDuePoisha))
-                SummaryCard("মোট পরিশোধ", formatTaka(state.totalPaidPoisha))
-                SummaryCard("এখনো দিতে হবে", formatTaka(state.outstandingPoisha))
-
-                Spacer(Modifier.height(14.dp))
-
-                Button(
-                    onClick = { showAddDialog = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("＋ নতুন সাপ্লাইয়ারের বাকি যোগ করুন")
+            when {
+                state.isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                state.businessId == null -> {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EmptyDueCard(stringResource(R.string.custdue_no_business))
+                    }
+                }
 
-                Text(
-                    "সাপ্লাইয়ারের তালিকা",
-                    style = MaterialTheme.typography.titleLarge
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                if (state.dues.isEmpty()) {
-                    Text("এখনো কোনো সাপ্লাইয়ারের বাকি যোগ করা হয়নি।")
-                } else {
-                    state.dues.forEach { item ->
-                        val due = item.due
-                        val outstanding =
-                            (due.principalPoisha - due.paidPoisha).coerceAtLeast(0L)
-
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 5.dp)
-                        ) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(
-                                    due.partyName,
-                                    style = MaterialTheme.typography.titleLarge
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 14.dp,
+                            bottom = 104.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor =
+                                        MaterialTheme.colorScheme.errorContainer
                                 )
-
-                                Spacer(Modifier.height(6.dp))
-
-                                Text("মোট কেনা: ${formatTaka(due.principalPoisha)}")
-                                Text("পরিশোধ: ${formatTaka(due.paidPoisha)}")
-
-                                Text(
-                                    "এখনো দিতে হবে: ${formatTaka(outstanding)}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-
-                                if (due.note.isNotBlank()) {
-                                    Text("নোট: ${due.note}")
-                                }
-
-                                if (outstanding > 0L) {
-                                    Spacer(Modifier.height(8.dp))
-
-                                    OutlinedButton(
-                                        onClick = {
-                                            selectedDueId = due.id
-                                            paymentAmount = ""
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text("টাকা পরিশোধ করুন")
-                                    }
-                                } else {
-                                    Text(
-                                        "সম্পূর্ণ পরিশোধ হয়েছে",
-                                        color = MaterialTheme.colorScheme.primary
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            horizontal = 16.dp,
+                                            vertical = 16.dp
+                                        ),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.Handshake,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme
+                                            .onErrorContainer,
+                                        modifier = Modifier.size(28.dp)
                                     )
+                                    Spacer(Modifier.size(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            stringResource(
+                                                R.string.supplier_still_payable
+                                            ),
+                                            color = MaterialTheme.colorScheme
+                                                .onErrorContainer,
+                                            style = MaterialTheme.typography
+                                                .titleMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            formatDueMoney(
+                                                state.outstandingPoisha
+                                            ),
+                                            color = MaterialTheme.colorScheme.error,
+                                            style = MaterialTheme.typography
+                                                .headlineMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
+                            }
+                        }
+
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                DueSummaryCard(
+                                    title = stringResource(
+                                        R.string.supplier_total_bought
+                                    ),
+                                    amountPoisha = state.totalDuePoisha,
+                                    icon = Icons.Default.Payments,
+                                    containerColor = MaterialTheme.colorScheme
+                                        .surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme
+                                        .onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                DueSummaryCard(
+                                    title = stringResource(
+                                        R.string.supplier_total_paid
+                                    ),
+                                    amountPoisha = state.totalPaidPoisha,
+                                    icon = Icons.Default.CheckCircle,
+                                    containerColor = MaterialTheme.colorScheme
+                                        .primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme
+                                        .onPrimaryContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        item {
+                            DueSearchField(
+                                value = searchText,
+                                onValueChange = { searchText = it },
+                                hint = stringResource(
+                                    R.string.supplier_search_hint
+                                )
+                            )
+                        }
+
+                        item {
+                            Text(
+                                stringResource(R.string.supplier_list_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        if (visibleDues.isEmpty()) {
+                            item {
+                                EmptyDueCard(
+                                    if (state.dues.isEmpty()) {
+                                        stringResource(R.string.supplier_empty)
+                                    } else {
+                                        stringResource(
+                                            R.string.supplier_empty_search
+                                        )
+                                    }
+                                )
+                            }
+                        }
+
+                        items(visibleDues, key = { it.due.id }) { item ->
+                            SupplierDueDetailRow(
+                                item = item,
+                                onPay = { selectedDueId = item.due.id }
+                            )
+                        }
+
+                        state.message?.let { message ->
+                            item {
+                                DueMessageCard(
+                                    message = message,
+                                    onDismiss = viewModel::clearMessage
+                                )
                             }
                         }
                     }
                 }
+            }
 
-                state.message?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(it, color = MaterialTheme.colorScheme.primary)
-                }
+            if (state.isSaving) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+        }
+
+        if (state.businessId != null) {
+            FloatingActionButton(
+                onClick = { showAddDialog = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 28.dp)
+                    .size(62.dp),
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = stringResource(
+                        R.string.custdue_add_supplier_due
+                    ),
+                    modifier = Modifier.size(30.dp)
+                )
             }
         }
     }
@@ -146,110 +286,121 @@ fun SupplierDueScreen(
     }
 
     selectedDueId?.let { dueId ->
-        AlertDialog(
-            onDismissRequest = { selectedDueId = null },
-            title = { Text("সাপ্লাইয়ারকে টাকা দিন") },
-            text = {
-                OutlinedTextField(
-                    value = paymentAmount,
-                    onValueChange = { paymentAmount = it },
-                    label = { Text("কত টাকা দিলেন?") },
-                    singleLine = true
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.paySupplierDue(dueId, paymentAmount)
-                        selectedDueId = null
-                    }
-                ) {
-                    Text("পরিশোধ সংরক্ষণ")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { selectedDueId = null }) {
-                    Text("বাতিল")
-                }
+        PaymentDialog(
+            title = stringResource(R.string.supplier_pay_title),
+            amountLabel = stringResource(R.string.supplier_pay_amount_label),
+            confirmLabel = stringResource(R.string.supplier_save_payment),
+            onDismiss = { selectedDueId = null },
+            onSave = { amount ->
+                viewModel.paySupplierDue(dueId, amount)
+                selectedDueId = null
             }
         )
     }
 }
 
 @Composable
-private fun AddSupplierDueDialog(
-    onDismiss: () -> Unit,
-    onSave: (String, String, String) -> Unit
+private fun SupplierDueDetailRow(
+    item: com.amarhisab.app.data.database.DueListItem,
+    onPay: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("নতুন সাপ্লাইয়ারের বাকি") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("সাপ্লাইয়ারের নাম") },
-                    singleLine = true
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it },
-                    label = { Text("মোট কত টাকা বাকি?") },
-                    singleLine = true
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("কী মাল নিয়েছেন? (ঐচ্ছিক)") }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank() && amount.isNotBlank(),
-                onClick = { onSave(name, amount, note) }
-            ) {
-                Text("সংরক্ষণ")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("বাতিল")
-            }
-        }
-    )
-}
-
-@Composable
-private fun SummaryCard(title: String, amount: String) {
+    val outstanding = item.outstandingPoisha.coerceAtLeast(0L)
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(title)
-            Text(amount, style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DueAvatar(
+                    name = item.due.partyName,
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                )
+                Spacer(Modifier.size(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        item.due.partyName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (item.due.note.isNotBlank()) {
+                        Text(
+                            stringResource(
+                                R.string.custdue_note_label,
+                                item.due.note
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Text(
+                stringResource(
+                    R.string.supplier_bought_label,
+                    formatDueMoney(item.due.principalPoisha)
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                stringResource(
+                    R.string.supplier_paid_label,
+                    formatDueMoney(item.due.paidPoisha)
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                if (outstanding > 0) {
+                    stringResource(
+                        R.string.supplier_payable_label,
+                        formatDueMoney(outstanding)
+                    )
+                } else {
+                    stringResource(R.string.supplier_fully_paid)
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (outstanding > 0) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
+                }
+            )
+
+            if (outstanding > 0) {
+                Spacer(Modifier.height(4.dp))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onPay,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(30.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Payments,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        stringResource(R.string.supplier_pay_button),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
         }
     }
 }
-
-private fun formatTaka(poisha: Long): String =
-    "৳ " + BigDecimal.valueOf(poisha)
-        .movePointLeft(2)
-        .setScale(2, RoundingMode.HALF_UP)
-        .toPlainString()

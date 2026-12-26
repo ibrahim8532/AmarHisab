@@ -380,6 +380,7 @@ Surface(modifier = Modifier.fillMaxSize()) {
 
         "customerDues" -> CustomerDueScreen(
             viewModel = customerDueViewModel,
+            supplierViewModel = supplierDueViewModel,
             onBack = { page = "dashboard" }
         )
 
