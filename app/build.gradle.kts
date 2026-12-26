@@ -72,7 +72,11 @@ android {
 
     testOptions {
         unitTests {
-            isIncludeAndroidResources = true
+            // The unit tests are pure JVM tests (no Android resources and no
+            // Robolectric), so Android resources are not merged into the
+            // unit-test classpath. Re-enable this only together with a test
+            // that actually needs resources/Robolectric.
+            isIncludeAndroidResources = false
         }
     }
 
@@ -120,13 +124,14 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // Only JUnit is used by the current unit tests. Robolectric,
+    // room-testing, androidx.test, coroutines-test and core-testing were
+    // removed because no test used them, yet Gradle still had to download
+    // and resolve them (including Robolectric's large android-all
+    // artifacts) on every CI run, which made "Run Unit Tests" fail
+    // intermittently even though the tests themselves are deterministic.
+    // Re-add a dependency here when a test actually needs it.
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
-    testImplementation("androidx.arch.core:core-testing:2.2.0")
-    testImplementation("androidx.test:core-ktx:1.6.1")
-    testImplementation("androidx.test.ext:junit:1.2.1")
-    testImplementation("androidx.room:room-testing:2.6.1")
-    testImplementation("org.robolectric:robolectric:4.14.1")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
