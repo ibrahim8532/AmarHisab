@@ -6,9 +6,9 @@
     <string name="report_monthly">Monthly</string>
     <string name="report_yearly">Yearly</string>
     <string name="report_custom">Custom</string>
-    <string name="report_today">Today's accounts</string>
-    <string name="report_this_month">This month's accounts</string>
-    <string name="report_this_year">This year's accounts</string>
+    <string name="report_today">Today\'s accounts</string>
+    <string name="report_this_month">This month\'s accounts</string>
+    <string name="report_this_year">This year\'s accounts</string>
     <string name="report_custom_range">Selected period</string>
     <string name="report_total_income">Total income</string>
     <string name="report_total_expense">Total expense</string>
@@ -17,7 +17,7 @@
     <string name="report_profit_rate">Profit rate</string>
     <string name="report_transactions">Transactions</string>
     <string name="report_count">%1$s entries</string>
-    <string name="report_last7">Last 7 days' income (৳)</string>
+    <string name="report_last7">Last 7 days\' income (৳)</string>
     <string name="report_details">Report details</string>
     <string name="report_period">Period</string>
     <string name="report_date">Date</string>
