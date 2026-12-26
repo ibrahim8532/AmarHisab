@@ -1,0 +1,15 @@
+<resources>
+    <!-- Backup / export -->
+    <string name="backup_menu_title">Backup &amp; Export</string>
+    <string name="backup_title">Backup &amp; Export</string>
+    <string name="backup_subtitle">Save a copy of all your business records in one file</string>
+    <string name="backup_explanation">The backup file (ZIP) contains your sales, expenses, products, customer dues and supplier dues as CSV files that open in Excel, plus a full copy of the app database. Save it somewhere safe, such as Google Drive or another phone, so your records survive even if this phone is lost or damaged.</string>
+    <string name="backup_save_button">Save backup file</string>
+    <string name="backup_saving">Creating backup…</string>
+    <string name="backup_success">Backup saved successfully.</string>
+    <string name="backup_error">The backup could not be saved. Please try again.</string>
+    <string name="backup_last_never">Last backup: never</string>
+    <string name="backup_last_at">Last backup: %1$s</string>
+    <string name="backup_restore_note">Restoring from a backup file will be added in the next step. For now, keep the backup file safe.</string>
+    <string name="backup_back">← Back</string>
+</resources>

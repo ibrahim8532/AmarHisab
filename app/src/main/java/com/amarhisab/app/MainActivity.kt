@@ -64,25 +64,14 @@ import kotlinx.coroutines.launch
 import com.amarhisab.app.data.models.TransactionType
 import com.amarhisab.app.screens.TransactionEntryScreen
 import com.amarhisab.app.viewmodels.TransactionEntryViewModel
-private val AmarHisabColorScheme = lightColorScheme(
-    primary = Color(0xFF1B8A4B),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFD9F2E3),
-    onPrimaryContainer = Color(0xFF063D20),
-    secondary = Color(0xFF0F5C32),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE2F3E8),
-    onSecondaryContainer = Color(0xFF123D25),
-    background = Color(0xFFF7FBF8),
-    onBackground = Color(0xFF17231B),
-    surface = Color.White,
-    onSurface = Color(0xFF17231B),
-    surfaceVariant = Color(0xFFEAF3EC),
-    onSurfaceVariant = Color(0xFF425348),
-    outline = Color(0xFF718477),
-    error = Color(0xFFBA1A1A),
-    onError = Color.White
-)
+import android.net.Uri
+import androidx.compose.ui.res.stringResource
+import com.amarhisab.app.data.backup.BackupExporter
+import com.amarhisab.app.data.models.AppSettings
+import com.amarhisab.app.screens.BackupScreen
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import com.amarhisab.app.ui.theme.AmarHisabTheme
 
 class MainActivity : AppCompatActivity() {
 
@@ -108,6 +97,25 @@ private lateinit var transactionEntryViewModel: TransactionEntryViewModel
         super.onCreate(savedInstanceState)
 
         val container = (application as AmarHisabApp).container
+
+        val backupExporter = BackupExporter(applicationContext, container.database)
+        val settingsFlow = container.appSettingsRepository.observeSettings()
+        val onExportBackup: suspend (Uri) -> Boolean = { uri ->
+            try {
+                val stream = contentResolver.openOutputStream(uri)
+                if (stream == null) {
+                    false
+                } else {
+                    stream.use { backupExporter.exportTo(it) }
+                    container.appSettingsRepository.recordBackupCompleted()
+                    true
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+        }
 
         val factory = object : ViewModelProvider.Factory {
 
@@ -215,7 +223,7 @@ transactionEntryViewModel =
         
 
 setContent {
-    MaterialTheme(colorScheme = AmarHisabColorScheme) {
+    AmarHisabTheme {
         var showSplash by rememberSaveable {
             mutableStateOf(true)
         }
@@ -282,6 +290,8 @@ setContent {
                     cashbookViewModel = cashbookViewModel,
                     productViewModel = productViewModel,
                     transactionEntryViewModel = transactionEntryViewModel,
+                    settingsFlow = settingsFlow,
+                    onExportBackup = onExportBackup,
                     onAddCustomer = { businessId, name, phone ->
                         container.customerRepository
                             .addCustomer(businessId, name, phone)
@@ -307,6 +317,8 @@ private fun AmarHisabRoot(
     cashbookViewModel: CashbookViewModel,
     productViewModel: ProductViewModel,
     transactionEntryViewModel: TransactionEntryViewModel,
+    settingsFlow: Flow<AppSettings>,
+    onExportBackup: suspend (Uri) -> Boolean,
     onAddCustomer: suspend (Long, String, String) -> Long?
 ) {
     var page by rememberSaveable {
@@ -375,6 +387,12 @@ Surface(modifier = Modifier.fillMaxSize()) {
             onBack = { page = "dashboard" }
         )
 
+        "backup" -> BackupScreen(
+            settingsFlow = settingsFlow,
+            onExportBackup = onExportBackup,
+            onBack = { page = "menu" }
+        )
+
         "menu" -> MenuHubScreen(
             onBack = { page = "dashboard" },
             onHistory = { page = "history" },
@@ -382,7 +400,8 @@ Surface(modifier = Modifier.fillMaxSize()) {
             onSupplierDues = { page = "supplierDues" },
             onReports = { page = "reports" },
             onCashbook = { page = "cashbook" },
-            onProducts = { page = "products" }
+            onProducts = { page = "products" },
+            onBackup = { page = "backup" }
         )
 
         else -> ModernDashboardScreen(
@@ -1642,7 +1661,8 @@ private fun MenuHubScreen(
     onSupplierDues: () -> Unit,
     onReports: () -> Unit,
     onCashbook: () -> Unit,
-    onProducts: () -> Unit
+    onProducts: () -> Unit,
+    onBackup: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -1666,7 +1686,8 @@ private fun MenuHubScreen(
             "সাপ্লায়ার দেনা" to onSupplierDues,
             "রিপোর্ট" to onReports,
             "ক্যাশবুক" to onCashbook,
-            "পণ্য ও স্টক" to onProducts
+            "পণ্য ও স্টক" to onProducts,
+            stringResource(R.string.backup_menu_title) to onBackup
         )
 
         items.forEach { (title, action) ->
