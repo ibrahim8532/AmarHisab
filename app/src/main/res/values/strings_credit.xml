@@ -1,0 +1,14 @@
+<resources>
+    <!-- Credit sale form -->
+    <string name="sale_received_now_label">Amount received now (৳)</string>
+    <string name="sale_received_now_hint">Leave empty if the full amount was received. If there is a due, enter how much you received; 0 means the full amount is due.</string>
+    <string name="sale_payment_method_hint">How you received the amount paid now</string>
+    <string name="sale_credit_label">Due</string>
+    <string name="sale_credit_due_date_label">Due payment date (optional)</string>
+    <string name="sale_credit_customer_hint">A customer must be selected when there is a due</string>
+
+    <!-- Blocked-action messages -->
+    <string name="blocked_transaction_already_saved">This sale has already been saved.</string>
+    <string name="blocked_due_linked_to_sale">This due is linked to a sale, so it cannot be changed or deleted separately.</string>
+    <string name="blocked_transaction_has_credit">This sale has a due, so it cannot be changed or deleted separately.</string>
+</resources>

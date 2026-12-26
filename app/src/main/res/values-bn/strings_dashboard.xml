@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_app_name_bn">আমার হিসাব</string>
+    <string name="dashboard_active_business">আপনার সক্রিয় ব্যবসা</string>
+    <string name="dashboard_today_prefix">আজ: %1$s</string>
+    <string name="dashboard_today_summary">আজকের হিসাব</string>
+    <string name="dashboard_today_sale">আজকের বিক্রি</string>
+    <string name="dashboard_today_expense">আজকের খরচ</string>
+    <string name="dashboard_today_profit">আজকের লাভ</string>
+    <string name="dashboard_cash_in_hand">হাতে নগদ</string>
+    <string name="dashboard_total_receivable">মোট পাওনা</string>
+    <string name="dashboard_total_payable">মোট দেনা</string>
+    <string name="dashboard_quick_actions">দ্রুত কাজ</string>
+    <string name="dashboard_new_sale">নতুন বিক্রি</string>
+    <string name="dashboard_add_income">আয় যোগ</string>
+    <string name="dashboard_add_expense">খরচ যোগ</string>
+    <string name="dashboard_collect_due">বাকি আদায়</string>
+    <string name="dashboard_customer">কাস্টমার</string>
+    <string name="dashboard_report">রিপোর্ট</string>
+    <string name="dashboard_supplier_due">সাপ্লায়ার দেনা</string>
+    <string name="dashboard_cashbook">ক্যাশবুক</string>
+    <string name="dashboard_products_stock">পণ্য ও স্টক</string>
+    <string name="dashboard_sale_history">বিক্রির ইতিহাস দেখুন</string>
+    <string name="dashboard_create_business_title">আপনার ব্যবসা তৈরি করুন</string>
+    <string name="dashboard_business_name_label">ব্যবসার নাম</string>
+    <string name="dashboard_business_name_error">ব্যবসার নাম সঠিক নয়। আবার চেষ্টা করুন।</string>
+    <string name="dashboard_creating">তৈরি হচ্ছে…</string>
+    <string name="dashboard_create_business">ব্যবসা তৈরি করুন</string>
+    <string name="dashboard_tab_home">হোম</string>
+    <string name="dashboard_tab_sale">বিক্রি</string>
+    <string name="dashboard_tab_accounts">হিসাব</string>
+    <string name="dashboard_tab_report">রিপোর্ট</string>
+    <string name="dashboard_tab_menu">মেনু</string>
+</resources>

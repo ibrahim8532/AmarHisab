@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_app_name_bn">আমার হিসাব</string>
+    <string name="dashboard_active_business">Your active business</string>
+    <string name="dashboard_today_prefix">Today: %1$s</string>
+    <string name="dashboard_today_summary">Today\'s summary</string>
+    <string name="dashboard_today_sale">Today\'s sales</string>
+    <string name="dashboard_today_expense">Today\'s expense</string>
+    <string name="dashboard_today_profit">Today\'s profit</string>
+    <string name="dashboard_cash_in_hand">Cash in hand</string>
+    <string name="dashboard_total_receivable">Total receivable</string>
+    <string name="dashboard_total_payable">Total payable</string>
+    <string name="dashboard_quick_actions">Quick actions</string>
+    <string name="dashboard_new_sale">New sale</string>
+    <string name="dashboard_add_income">Add income</string>
+    <string name="dashboard_add_expense">Add expense</string>
+    <string name="dashboard_collect_due">Collect due</string>
+    <string name="dashboard_customer">Customer</string>
+    <string name="dashboard_report">Report</string>
+    <string name="dashboard_supplier_due">Supplier due</string>
+    <string name="dashboard_cashbook">Cashbook</string>
+    <string name="dashboard_products_stock">Products &amp; stock</string>
+    <string name="dashboard_sale_history">View sale history</string>
+    <string name="dashboard_create_business_title">Create your business</string>
+    <string name="dashboard_business_name_label">Business name</string>
+    <string name="dashboard_business_name_error">The business name is not valid. Please try again.</string>
+    <string name="dashboard_creating">Creating…</string>
+    <string name="dashboard_create_business">Create business</string>
+    <string name="dashboard_tab_home">Home</string>
+    <string name="dashboard_tab_sale">Sale</string>
+    <string name="dashboard_tab_accounts">Accounts</string>
+    <string name="dashboard_tab_report">Report</string>
+    <string name="dashboard_tab_menu">Menu</string>
+</resources>

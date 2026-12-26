@@ -1,0 +1,15 @@
+<resources>
+    <!-- ব্যাকআপ / এক্সপোর্ট -->
+    <string name="backup_menu_title">ব্যাকআপ ও এক্সপোর্ট</string>
+    <string name="backup_title">ব্যাকআপ ও এক্সপোর্ট</string>
+    <string name="backup_subtitle">আপনার ব্যবসার সব হিসাবের একটি কপি এক ফাইলে সেভ করুন</string>
+    <string name="backup_explanation">ব্যাকআপ ফাইলে (ZIP) আপনার বিক্রি, খরচ, পণ্য, কাস্টমারের বাকি ও সাপ্লায়ারের দেনা CSV ফাইল আকারে থাকবে, যা Excel-এ খোলা যাবে। সঙ্গে অ্যাপের পুরো ডেটাবেসের কপিও থাকবে। ফাইলটি নিরাপদ জায়গায় রাখুন, যেমন Google Drive বা অন্য ফোনে — যাতে এই ফোন হারালেও বা নষ্ট হলেও হিসাব থেকে যায়।</string>
+    <string name="backup_save_button">ব্যাকআপ ফাইল সেভ করুন</string>
+    <string name="backup_saving">ব্যাকআপ তৈরি হচ্ছে…</string>
+    <string name="backup_success">ব্যাকআপ সফলভাবে সেভ হয়েছে।</string>
+    <string name="backup_error">ব্যাকআপ সেভ করা যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="backup_last_never">শেষ ব্যাকআপ: কখনো নেওয়া হয়নি</string>
+    <string name="backup_last_at">শেষ ব্যাকআপ: %1$s</string>
+    <string name="backup_restore_note">ব্যাকআপ ফাইল থেকে হিসাব ফিরিয়ে আনার (রিস্টোর) ব্যবস্থা পরের ধাপে যোগ করা হবে। আপাতত ব্যাকআপ ফাইলটি যত্নে রাখুন।</string>
+    <string name="backup_back">← ফিরে যান</string>
+</resources>
