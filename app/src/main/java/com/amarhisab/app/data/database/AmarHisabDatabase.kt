@@ -16,6 +16,7 @@ import com.amarhisab.app.data.models.ExpenseCategory
 import com.amarhisab.app.data.models.IncomeCategory
 import com.amarhisab.app.data.models.Payment
 import com.amarhisab.app.data.models.Product
+import com.amarhisab.app.data.models.SaleDraft
 import com.amarhisab.app.data.models.SaleItem
 import com.amarhisab.app.data.models.TransactionRecord
 
@@ -31,9 +32,10 @@ import com.amarhisab.app.data.models.TransactionRecord
         AppSettings::class,
         Product::class,
         SaleItem::class,
-        CashbookAdjustment::class
+        CashbookAdjustment::class,
+        SaleDraft::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AmarHisabDatabase : RoomDatabase() {
@@ -50,10 +52,14 @@ abstract class AmarHisabDatabase : RoomDatabase() {
     abstract fun saleItemDao(): SaleItemDao
     abstract fun cashbookDao(): CashbookDao
     abstract fun cashbookAdjustmentDao(): CashbookAdjustmentDao
+    abstract fun saleDraftDao(): SaleDraftDao
 
     companion object {
 
         const val DATABASE_NAME = "amar_hisab.db"
+
+        /** Keep in sync with the @Database version above. */
+        const val CURRENT_VERSION = 4
 
         @Volatile
         private var instance: AmarHisabDatabase? = null
@@ -121,11 +127,69 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+
+        /**
+         * Version 3 -> 4:
+         * Adds the batch sale draft table. Existing data is untouched;
+         * a restored v3 backup runs this migration on first open.
+         */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sale_drafts` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `businessId` INTEGER NOT NULL,
+                        `requestId` TEXT NOT NULL,
+                        `isInProgress` INTEGER NOT NULL,
+                        `payload` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        FOREIGN KEY(`businessId`)
+                            REFERENCES `businesses`(`id`)
+                            ON UPDATE NO ACTION
+                            ON DELETE RESTRICT
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS
+                    `index_sale_drafts_businessId`
+                    ON `sale_drafts` (`businessId`)
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS
+                    `index_sale_drafts_businessId_isInProgress`
+                    ON `sale_drafts` (`businessId`, `isInProgress`)
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AmarHisabDatabase {
             return instance ?: synchronized(this) {
                 instance ?: build(context.applicationContext).also {
                     instance = it
                 }
+            }
+        }
+
+        /**
+         * Closes the open database and forgets the instance.
+         * Used by backup restore before the database file is replaced;
+         * the app process restarts right after, so repositories never
+         * keep using this closed instance.
+         */
+        fun closeInstance() {
+            synchronized(this) {
+                instance?.close()
+                instance = null
             }
         }
 
@@ -138,7 +202,7 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
                 AmarHisabDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(SeedCallback)
                 // Never use fallbackToDestructiveMigration().
                 // Financial records must not be erased.

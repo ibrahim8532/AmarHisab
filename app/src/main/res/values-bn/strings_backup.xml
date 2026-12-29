@@ -1,8 +1,8 @@
 <resources>
     <!-- ব্যাকআপ / এক্সপোর্ট -->
-    <string name="backup_menu_title">ব্যাকআপ ও এক্সপোর্ট</string>
-    <string name="backup_title">ব্যাকআপ ও এক্সপোর্ট</string>
-    <string name="backup_subtitle">আপনার ব্যবসার সব হিসাবের একটি কপি এক ফাইলে সেভ করুন</string>
+    <string name="backup_menu_title">ব্যাকআপ ও রিস্টোর</string>
+    <string name="backup_title">ব্যাকআপ ও রিস্টোর</string>
+    <string name="backup_subtitle">ব্যবসার সব হিসাবের কপি সেভ করুন, অথবা ব্যাকআপ ফাইল থেকে হিসাব ফিরিয়ে আনুন</string>
     <string name="backup_explanation">ব্যাকআপ ফাইলে (ZIP) আপনার বিক্রি, খরচ, পণ্য, কাস্টমারের বাকি ও সাপ্লায়ারের দেনা CSV ফাইল আকারে থাকবে, যা Excel-এ খোলা যাবে। সঙ্গে অ্যাপের পুরো ডেটাবেসের কপিও থাকবে। ফাইলটি নিরাপদ জায়গায় রাখুন, যেমন Google Drive বা অন্য ফোনে — যাতে এই ফোন হারালেও বা নষ্ট হলেও হিসাব থেকে যায়।</string>
     <string name="backup_save_button">ব্যাকআপ ফাইল সেভ করুন</string>
     <string name="backup_saving">ব্যাকআপ তৈরি হচ্ছে…</string>
@@ -10,6 +10,23 @@
     <string name="backup_error">ব্যাকআপ সেভ করা যায়নি। আবার চেষ্টা করুন।</string>
     <string name="backup_last_never">শেষ ব্যাকআপ: কখনো নেওয়া হয়নি</string>
     <string name="backup_last_at">শেষ ব্যাকআপ: %1$s</string>
-    <string name="backup_restore_note">ব্যাকআপ ফাইল থেকে হিসাব ফিরিয়ে আনার (রিস্টোর) ব্যবস্থা পরের ধাপে যোগ করা হবে। আপাতত ব্যাকআপ ফাইলটি যত্নে রাখুন।</string>
+    <string name="backup_restore_note">ব্যাকআপ ফাইলটি নিরাপদ জায়গায় রাখুন, যেমন Google Drive বা অন্য ফোনে।</string>
     <string name="backup_back">← ফিরে যান</string>
+    <!-- রিস্টোর -->
+    <string name="restore_section_title">ব্যাকআপ থেকে হিসাব ফিরিয়ে আনুন</string>
+    <string name="restore_explanation">এই অ্যাপ দিয়ে বানানো ব্যাকআপ ZIP ফাইলটি বেছে নিন। ফাইলটি আগে যাচাই করা হবে, আপনি নিশ্চিত না করা পর্যন্ত কিছুই বদলাবে না। রিস্টোর করলে অ্যাপে এখন থাকা হিসাবের জায়গায় ব্যাকআপের হিসাব বসবে, তারপর অ্যাপ আবার চালু হবে। বদলানোর আগে বর্তমান হিসাবের একটি নিরাপত্তা কপি অ্যাপের ভেতরে রেখে দেওয়া হবে।</string>
+    <string name="restore_pick_button">ব্যাকআপ ফাইল বেছে নিন</string>
+    <string name="restore_checking">ব্যাকআপ ফাইল যাচাই হচ্ছে…</string>
+    <string name="restore_confirm_title">এই ব্যাকআপ রিস্টোর করবেন?</string>
+    <string name="restore_confirm_message">এই ব্যাকআপে আছে %1$dটি ব্যবসা, %2$dটি লেনদেন ও %3$dজন কাস্টমার। অ্যাপে এখন থাকা হিসাব বদলে যাবে। অ্যাপের ভেতর থেকে এটা ফেরানো যাবে না, তাই সন্দেহ থাকলে আগে নতুন ব্যাকআপ নিয়ে নিন।</string>
+    <string name="restore_confirm_button">হ্যাঁ, রিস্টোর করুন</string>
+    <string name="restore_cancel_button">বাতিল</string>
+    <string name="restore_restoring">রিস্টোর হচ্ছে…</string>
+    <string name="restore_success">রিস্টোর শেষ হয়েছে। হিসাব দেখতে অ্যাপ আবার চালু করুন।</string>
+    <string name="restore_failed">রিস্টোর শেষ করা যায়নি। অ্যাপ আবার চালু করুন; আগের হিসাব থাকার কথা।</string>
+    <string name="restore_restart_button">এখনই অ্যাপ আবার চালু করুন</string>
+    <string name="restore_error_not_backup">এই ফাইলটি আমার হিসাব অ্যাপের ব্যাকআপ নয়। উপরের ব্যাকআপ বোতাম দিয়ে বানানো ZIP ফাইলটি বেছে নিন।</string>
+    <string name="restore_error_too_new">এই ব্যাকআপ অ্যাপের নতুন সংস্করণ দিয়ে বানানো। আগে অ্যাপ আপডেট করুন, তারপর রিস্টোর করুন।</string>
+    <string name="restore_error_corrupt">ব্যাকআপ ফাইলটি নষ্ট, তাই কিছুই বদলানো হয়নি। অন্য ব্যাকআপ ফাইল দিয়ে চেষ্টা করুন।</string>
+    <string name="restore_error_io">ব্যাকআপ ফাইলটি পড়া যায়নি। কিছুই বদলানো হয়নি। আবার চেষ্টা করুন।</string>
 </resources>

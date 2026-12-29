@@ -51,7 +51,7 @@
     <string name="menu_cashbook_sub">প্রতিদিনের নগদ আগত ও ব্যয়</string>
     <string name="menu_products">পণ্য ও স্টক</string>
     <string name="menu_products_sub">পণ্যের তালিকা ও দাম</string>
-    <string name="menu_backup_sub">হিসাবের ব্যাকআপ ফাইল সংরক্ষণ করুন</string>
+    <string name="menu_backup_sub">হিসাবের ব্যাকআপ নিন বা ফিরিয়ে আনুন</string>
     <string name="menu_about">অ্যাপ সম্পর্কে</string>
     <string name="menu_about_sub">আমার হিসাব — আপনার ব্যবসা, আপনার হিসাব</string>
     <string name="menu_version">সংস্করণ %1$s</string>

@@ -1,8 +1,8 @@
 <resources>
     <!-- Backup / export -->
-    <string name="backup_menu_title">Backup &amp; Export</string>
-    <string name="backup_title">Backup &amp; Export</string>
-    <string name="backup_subtitle">Save a copy of all your business records in one file</string>
+    <string name="backup_menu_title">Backup &amp; Restore</string>
+    <string name="backup_title">Backup &amp; Restore</string>
+    <string name="backup_subtitle">Save a copy of all your business records, or bring them back from a backup file</string>
     <string name="backup_explanation">The backup file (ZIP) contains your sales, expenses, products, customer dues and supplier dues as CSV files that open in Excel, plus a full copy of the app database. Save it somewhere safe, such as Google Drive or another phone, so your records survive even if this phone is lost or damaged.</string>
     <string name="backup_save_button">Save backup file</string>
     <string name="backup_saving">Creating backup…</string>
@@ -10,6 +10,23 @@
     <string name="backup_error">The backup could not be saved. Please try again.</string>
     <string name="backup_last_never">Last backup: never</string>
     <string name="backup_last_at">Last backup: %1$s</string>
-    <string name="backup_restore_note">Restoring from a backup file will be added in the next step. For now, keep the backup file safe.</string>
+    <string name="backup_restore_note">Keep the backup file somewhere safe, such as Google Drive or another phone.</string>
     <string name="backup_back">← Back</string>
+    <!-- Restore -->
+    <string name="restore_section_title">Restore from backup</string>
+    <string name="restore_explanation">Choose a backup ZIP file made by this app. The file is checked first and nothing changes until you confirm. Restoring replaces the records now in the app with the records from the backup, and the app restarts afterwards. A safety copy of the current records is kept inside the app before replacing.</string>
+    <string name="restore_pick_button">Choose backup file</string>
+    <string name="restore_checking">Checking backup file…</string>
+    <string name="restore_confirm_title">Restore this backup?</string>
+    <string name="restore_confirm_message">This backup contains %1$d business(es), %2$d transaction(s) and %3$d customer(s). The records now in the app will be replaced. This cannot be undone from inside the app, so take a fresh backup first if you are unsure.</string>
+    <string name="restore_confirm_button">Yes, restore</string>
+    <string name="restore_cancel_button">Cancel</string>
+    <string name="restore_restoring">Restoring…</string>
+    <string name="restore_success">Restore finished. Restart the app to see your records.</string>
+    <string name="restore_failed">Restore could not be finished. Restart the app; your previous records should still be there.</string>
+    <string name="restore_restart_button">Restart app now</string>
+    <string name="restore_error_not_backup">This file is not an Amar Hisab backup. Choose the ZIP file created by the backup button above.</string>
+    <string name="restore_error_too_new">This backup was made by a newer version of the app. Update the app first, then restore.</string>
+    <string name="restore_error_corrupt">The backup file is damaged, so nothing was changed. Try another backup file.</string>
+    <string name="restore_error_io">The backup file could not be read. Nothing was changed. Please try again.</string>
 </resources>
