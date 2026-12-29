@@ -455,6 +455,10 @@ Surface(modifier = Modifier.fillMaxSize()) {
     }
 }
 
+/** How the customer pays for a sale: full cash, full credit, or part now. */
+private enum class SalePaymentMode { CASH, CREDIT, PARTIAL }
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SaleEntryScreen(
     viewModel: SaleFormViewModel,
