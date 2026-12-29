@@ -49,6 +49,8 @@ import com.amarhisab.app.viewmodels.DashboardViewModel
 import com.amarhisab.app.viewmodels.DefaultNames
 import com.amarhisab.app.viewmodels.ProductViewModel
 import com.amarhisab.app.viewmodels.ReportViewModel
+import com.amarhisab.app.data.sale.DraftPaymentMode
+import com.amarhisab.app.viewmodels.BatchEntryUiState
 import com.amarhisab.app.viewmodels.SaleFormViewModel
 import com.amarhisab.app.viewmodels.SaleHistoryViewModel
 import com.amarhisab.app.viewmodels.SupplierDueViewModel
@@ -67,6 +69,9 @@ import com.amarhisab.app.viewmodels.TransactionEntryViewModel
 import android.net.Uri
 import androidx.compose.ui.res.stringResource
 import com.amarhisab.app.data.backup.BackupExporter
+import com.amarhisab.app.data.backup.BackupRestorer
+import android.content.Intent
+import android.os.Process
 import com.amarhisab.app.data.models.AppSettings
 import com.amarhisab.app.screens.BackupScreen
 import kotlinx.coroutines.CancellationException
@@ -129,6 +134,26 @@ private lateinit var transactionEntryViewModel: TransactionEntryViewModel
         val container = (application as AmarHisabApp).container
 
         val backupExporter = BackupExporter(applicationContext, container.database)
+        val backupRestorer = BackupRestorer(applicationContext, container.database)
+        val onInspectBackup: suspend (Uri) -> BackupRestorer.InspectedBackup = { uri ->
+            backupRestorer.inspect(uri)
+        }
+        val onRestoreBackup: suspend (BackupRestorer.InspectedBackup) -> Boolean = { backup ->
+            try {
+                backupRestorer.restore(backup)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+        }
+        val onRestartApp: () -> Unit = {
+            val restartIntent = Intent.makeRestartActivityTask(componentName)
+            startActivity(restartIntent)
+            finishAffinity()
+            Process.killProcess(Process.myPid())
+        }
         val settingsFlow = container.appSettingsRepository.observeSettings()
         val onExportBackup: suspend (Uri) -> Boolean = { uri ->
             try {
@@ -322,11 +347,9 @@ setContent {
                     transactionEntryViewModel = transactionEntryViewModel,
                     settingsFlow = settingsFlow,
                     onExportBackup = onExportBackup,
-                    onAddCustomer = { businessId, name, phone ->
-                        container.customerRepository
-                            .addCustomer(businessId, name, phone)
-                            .getOrNull()
-                    }
+                    onInspectBackup = onInspectBackup,
+                    onRestoreBackup = onRestoreBackup,
+                    onRestartApp = onRestartApp
                 )
             }
         }
@@ -349,7 +372,9 @@ private fun AmarHisabRoot(
     transactionEntryViewModel: TransactionEntryViewModel,
     settingsFlow: Flow<AppSettings>,
     onExportBackup: suspend (Uri) -> Boolean,
-    onAddCustomer: suspend (Long, String, String) -> Long?
+    onInspectBackup: suspend (Uri) -> BackupRestorer.InspectedBackup,
+    onRestoreBackup: suspend (BackupRestorer.InspectedBackup) -> Boolean,
+    onRestartApp: () -> Unit
 ) {
     var page by rememberSaveable {
         mutableStateOf("dashboard")
@@ -370,8 +395,7 @@ Surface(modifier = Modifier.fillMaxSize()) {
             SaleEntryScreen(
                 viewModel = saleViewModel,
                 onBack = { page = "dashboard" },
-                onNewSale = { saleSession += 1 },
-                onAddCustomer = onAddCustomer
+                onNewSale = { saleSession += 1 }
             )
         }
 
@@ -421,6 +445,9 @@ Surface(modifier = Modifier.fillMaxSize()) {
         "backup" -> BackupScreen(
             settingsFlow = settingsFlow,
             onExportBackup = onExportBackup,
+            onInspectBackup = onInspectBackup,
+            onRestoreBackup = onRestoreBackup,
+            onRestartApp = onRestartApp,
             onBack = { page = "menu" }
         )
 
@@ -455,16 +482,12 @@ Surface(modifier = Modifier.fillMaxSize()) {
     }
 }
 
-/** How the customer pays for a sale: full cash, full credit, or part now. */
-private enum class SalePaymentMode { CASH, CREDIT, PARTIAL }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SaleEntryScreen(
     viewModel: SaleFormViewModel,
     onBack: () -> Unit,
-    onNewSale: () -> Unit,
-    onAddCustomer: suspend (Long, String, String) -> Long?
+    onNewSale: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
@@ -473,7 +496,6 @@ private fun SaleEntryScreen(
     var customerMenu by remember { mutableStateOf(false) }
     var paymentMenu by remember { mutableStateOf(false) }
     var categoryMenu by remember { mutableStateOf(false) }
-    var paymentMode by remember { mutableStateOf(SalePaymentMode.CASH) }
     var showSaleDatePicker by remember { mutableStateOf(false) }
     var showDueDatePicker by remember { mutableStateOf(false) }
 
@@ -481,38 +503,19 @@ private fun SaleEntryScreen(
     var newCustomerName by remember { mutableStateOf("") }
     var newCustomerPhone by remember { mutableStateOf("") }
     var newCustomerError by remember { mutableStateOf<String?>(null) }
-    var addingCustomer by remember { mutableStateOf(false) }
+    var deleteDraftId by remember { mutableStateOf<Long?>(null) }
+    val scrollState = rememberScrollState()
 
     val selectedCustomer = state.customers.firstOrNull { it.id == state.selectedCustomerId }
     val credit = state.creditPoisha
-    val creditNeedsCustomer = (credit ?: 0L) > 0L && state.selectedCustomerId == null
+    val creditNeedsCustomer = (credit ?: 0L) > 0L &&
+        state.selectedCustomerId == null && state.newCustomerName.isBlank()
     val canShowForm = !state.isLoading && state.businessId != null && !state.saved
 
-    // Why saving is blocked, shown above the save button so a grey
-    // button never leaves the user guessing. Completely blank extra
-    // rows are ignored (the ViewModel skips them too).
-    val filledLines = state.saleLines.filter { !it.isBlank }
-    val saveBlockedReasonRes: Int? = when {
-        filledLines.isEmpty() -> R.string.new_sale_save_blocked_no_product
-        filledLines.any { it.productId == null } ->
-            R.string.new_sale_save_blocked_select_product
-        filledLines.any {
-            it.lineTotalPoisha == null || it.lineTotalPoisha <= 0L
-        } -> R.string.new_sale_save_blocked_quantity_price
-        creditNeedsCustomer -> R.string.new_sale_customer_required
-        else -> null
-    }
+    val doneEntryCount = state.batchEntries.size +
+        if (state.formHasEntry && state.editingDraftId == null) 1 else 0
     val totalQuantityPieces = state.saleLines.sumOf { line ->
         (Quantity.parse(line.quantityText) ?: 0L) / 1000L
-    }
-
-    // Start with one blank product row, like the design.
-    LaunchedEffect(state.businessId, state.isLoading) {
-        if (!state.isLoading && state.businessId != null &&
-            state.saleLines.isEmpty() && !state.saved
-        ) {
-            viewModel.addProductLine()
-        }
     }
 
     Column(
@@ -526,7 +529,7 @@ private fun SaleEntryScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -541,14 +544,61 @@ private fun SaleEntryScreen(
 
                 state.saved -> {
                     SaleSavedCard(
-                        totalPoisha = state.totalPoisha,
-                        creditPoisha = state.creditPoisha,
+                        entryCount = state.savedEntryCount,
+                        totalPoisha = state.savedTotalPoisha,
+                        receivedPoisha = state.savedReceivedPoisha,
+                        creditPoisha = state.savedCreditPoisha,
                         onNewSale = onNewSale,
                         onBack = onBack
                     )
                 }
 
                 else -> {
+                    if (state.batchEntries.isNotEmpty()) {
+                        SectionCard {
+                            Text(
+                                stringResource(
+                                    R.string.batch_list_title,
+                                    formatNumberLocale(
+                                        state.batchEntries.size.toLong()
+                                    )
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                stringResource(R.string.batch_draft_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (state.editingDraftId != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                stringResource(R.string.batch_editing),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            TextButton(onClick = viewModel::cancelEdit) {
+                                Text(stringResource(R.string.batch_cancel_edit))
+                            }
+                        }
+                    }
+
+                    if (state.formInvalid) {
+                        ErrorText(stringResource(R.string.batch_entry_invalid))
+                    }
+
+                    FieldLabel(stringResource(R.string.batch_form_title))
+
                     // ---------- 1. Customer (optional) ----------
                     SectionCard {
                         Box(modifier = Modifier.fillMaxWidth()) {
@@ -581,12 +631,27 @@ private fun SaleEntryScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        selectedCustomer?.name
-                                            ?: stringResource(R.string.new_sale_customer_select),
+                                        when {
+                                            state.newCustomerName.isNotBlank() ->
+                                                state.newCustomerName
+                                            selectedCustomer != null ->
+                                                selectedCustomer.name
+                                            else -> stringResource(
+                                                R.string.new_sale_customer_select
+                                            )
+                                        },
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (state.newCustomerName.isNotBlank()) {
+                                    Text(
+                                        stringResource(R.string.batch_new_customer),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                                 Icon(
@@ -925,40 +990,39 @@ private fun SaleEntryScreen(
                             PaymentModeButton(
                                 label = stringResource(R.string.new_sale_pay_cash),
                                 icon = Icons.Default.Payments,
-                                selected = paymentMode == SalePaymentMode.CASH,
+                                selected = state.paymentMode == DraftPaymentMode.CASH,
                                 modifier = Modifier.weight(1f),
                                 onClick = {
-                                    paymentMode = SalePaymentMode.CASH
-                                    viewModel.onReceivedNowChanged("")
+                                    viewModel.onPaymentModeSelected(
+                                        DraftPaymentMode.CASH
+                                    )
                                 }
                             )
                             PaymentModeButton(
                                 label = stringResource(R.string.new_sale_pay_credit),
                                 icon = Icons.Default.Handshake,
-                                selected = paymentMode == SalePaymentMode.CREDIT,
+                                selected = state.paymentMode == DraftPaymentMode.CREDIT,
                                 modifier = Modifier.weight(1f),
                                 onClick = {
-                                    paymentMode = SalePaymentMode.CREDIT
-                                    viewModel.onReceivedNowChanged("0")
+                                    viewModel.onPaymentModeSelected(
+                                        DraftPaymentMode.CREDIT
+                                    )
                                 }
                             )
                             PaymentModeButton(
                                 label = stringResource(R.string.new_sale_pay_partial),
                                 icon = Icons.Default.DonutLarge,
-                                selected = paymentMode == SalePaymentMode.PARTIAL,
+                                selected = state.paymentMode == DraftPaymentMode.PARTIAL,
                                 modifier = Modifier.weight(1f),
                                 onClick = {
-                                    paymentMode = SalePaymentMode.PARTIAL
-                                    if (state.receivedNowText.isBlank() ||
-                                        state.receivedNowText.trim() == "0"
-                                    ) {
-                                        viewModel.onReceivedNowChanged("")
-                                    }
+                                    viewModel.onPaymentModeSelected(
+                                        DraftPaymentMode.PARTIAL
+                                    )
                                 }
                             )
                         }
 
-                        if (paymentMode == SalePaymentMode.PARTIAL) {
+                        if (state.paymentMode == DraftPaymentMode.PARTIAL) {
                             OutlinedTextField(
                                 value = state.receivedNowText,
                                 onValueChange = viewModel::onReceivedNowChanged,
@@ -980,7 +1044,7 @@ private fun SaleEntryScreen(
                             ErrorText(stringResource(R.string.error_received_exceeds_total))
                         }
 
-                        if (paymentMode != SalePaymentMode.CASH || (credit ?: 0L) > 0L) {
+                        if (state.paymentMode != DraftPaymentMode.CASH || (credit ?: 0L) > 0L) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1128,14 +1192,120 @@ private fun SaleEntryScreen(
                         }
                     }
 
-                    if (state.formErrorRes != null) {
-                        ErrorText(stringResource(R.string.new_sale_form_error))
+                    state.formErrorRes?.let { errorRes ->
+                        ErrorText(stringResource(errorRes))
+                    }
+
+                    // ---------- Add this customer to the batch list ----------
+                    Button(
+                        onClick = {
+                            viewModel.addToList()
+                            scope.launch { scrollState.animateScrollTo(0) }
+                        },
+                        enabled = state.canAddToList,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(
+                                if (state.editingDraftId != null) {
+                                    R.string.batch_update_entry
+                                } else {
+                                    R.string.batch_add_to_list
+                                }
+                            ),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    // ---------- Batch list ----------
+                    FieldLabel(
+                        stringResource(
+                            R.string.batch_list_title,
+                            formatNumberLocale(state.batchEntries.size.toLong())
+                        )
+                    )
+
+                    if (state.batchEntries.isEmpty()) {
+                        Text(
+                            stringResource(R.string.batch_list_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        state.batchEntries.forEach { batchEntry ->
+                            BatchEntryCard(
+                                batchEntry = batchEntry,
+                                isInvalid =
+                                    state.invalidDraftId == batchEntry.draftId ||
+                                        !batchEntry.isValid,
+                                isEditing =
+                                    state.editingDraftId == batchEntry.draftId,
+                                enabled = !state.isSaving,
+                                onEdit = {
+                                    viewModel.editDraft(batchEntry.draftId)
+                                    scope.launch {
+                                        scrollState.animateScrollTo(0)
+                                    }
+                                },
+                                onDelete = {
+                                    deleteDraftId = batchEntry.draftId
+                                }
+                            )
+                        }
+
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor =
+                                    MaterialTheme.colorScheme.primaryContainer
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                BatchTotalRow(
+                                    label = stringResource(
+                                        R.string.batch_total_sales
+                                    ),
+                                    amountPoisha = state.batchTotalPoisha,
+                                    bold = true
+                                )
+                                BatchTotalRow(
+                                    label = stringResource(
+                                        R.string.batch_total_received
+                                    ),
+                                    amountPoisha = state.batchReceivedPoisha,
+                                    bold = false
+                                )
+                                BatchTotalRow(
+                                    label = stringResource(
+                                        R.string.batch_total_due
+                                    ),
+                                    amountPoisha = state.batchCreditPoisha,
+                                    bold = false
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // ---------- Sticky bottom save button ----------
+        // ---------- Sticky bottom Done button ----------
         if (canShowForm) {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
@@ -1147,12 +1317,11 @@ private fun SaleEntryScreen(
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    if (saveBlockedReasonRes != null && !state.isSaving) {
+                    if (!state.canDone && !state.isSaving) {
                         Text(
-                            stringResource(saveBlockedReasonRes),
-                            color = MaterialTheme.colorScheme.error,
+                            stringResource(R.string.batch_empty),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1161,33 +1330,33 @@ private fun SaleEntryScreen(
                     }
 
                     Button(
-                        onClick = viewModel::save,
-                        enabled = state.canSave && saveBlockedReasonRes == null,
+                        onClick = viewModel::done,
+                        enabled = state.canDone,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (state.isSaving) {
-                            stringResource(R.string.new_sale_saving)
-                        } else {
-                            stringResource(
-                                R.string.new_sale_save,
-                                state.totalPoisha?.let { formatMoneyLocale(it) } ?: "—"
-                            )
-                        },
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (state.isSaving) {
+                                stringResource(R.string.new_sale_saving)
+                            } else {
+                                stringResource(
+                                    R.string.batch_done,
+                                    formatNumberLocale(doneEntryCount.toLong())
+                                )
+                            },
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -1246,11 +1415,11 @@ private fun SaleEntryScreen(
     }
 
     // ---------- New customer dialog ----------
+    // The customer is attached to this entry only; the customer row is
+    // created inside the Done transaction, never before.
     if (showAddCustomer) {
         AlertDialog(
-            onDismissRequest = {
-                if (!addingCustomer) showAddCustomer = false
-            },
+            onDismissRequest = { showAddCustomer = false },
             title = { Text(stringResource(R.string.new_sale_new_customer)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1276,49 +1445,221 @@ private fun SaleEntryScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = !addingCustomer && newCustomerName.isNotBlank(),
+                    enabled = newCustomerName.isNotBlank(),
                     onClick = {
-                        val businessId = state.businessId
-                        if (businessId != null) {
-                            scope.launch {
-                                addingCustomer = true
-                                val newId = onAddCustomer(
-                                    businessId,
-                                    newCustomerName,
-                                    newCustomerPhone
-                                )
-                                addingCustomer = false
-                                if (newId != null) {
-                                    viewModel.onCustomerSelected(newId)
-                                    newCustomerName = ""
-                                    newCustomerPhone = ""
-                                    newCustomerError = null
-                                    showAddCustomer = false
-                                } else {
-                                    newCustomerError = "add_customer_error"
-                                }
-                            }
+                        if (viewModel.onNewCustomerAdded(
+                                newCustomerName, newCustomerPhone
+                            )
+                        ) {
+                            newCustomerName = ""
+                            newCustomerPhone = ""
+                            newCustomerError = null
+                            showAddCustomer = false
+                        } else {
+                            newCustomerError = "add_customer_error"
                         }
                     }
                 ) {
-                    Text(
-                        if (addingCustomer) {
-                            stringResource(R.string.new_sale_adding)
-                        } else {
-                            stringResource(R.string.new_sale_add)
-                        }
-                    )
+                    Text(stringResource(R.string.new_sale_add))
                 }
             },
             dismissButton = {
-                TextButton(
-                    enabled = !addingCustomer,
-                    onClick = { showAddCustomer = false }
-                ) {
+                TextButton(onClick = { showAddCustomer = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
         )
+    }
+
+    // ---------- Delete batch entry confirmation ----------
+    if (deleteDraftId != null) {
+        AlertDialog(
+            onDismissRequest = { deleteDraftId = null },
+            title = { Text(stringResource(R.string.batch_delete_title)) },
+            text = { Text(stringResource(R.string.batch_delete_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleteDraftId?.let { viewModel.deleteDraft(it) }
+                        deleteDraftId = null
+                    }
+                ) {
+                    Text(
+                        stringResource(R.string.batch_delete),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteDraftId = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+}
+
+
+@Composable
+private fun BatchTotalRow(label: String, amountPoisha: Long, bold: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            style = if (bold) {
+                MaterialTheme.typography.titleMedium
+            } else {
+                MaterialTheme.typography.bodyLarge
+            },
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            color = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+        Text(
+            formatMoneyLocale(amountPoisha),
+            style = if (bold) {
+                MaterialTheme.typography.titleLarge
+            } else {
+                MaterialTheme.typography.bodyLarge
+            },
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    }
+}
+
+@Composable
+private fun BatchEntryCard(
+    batchEntry: BatchEntryUiState,
+    isInvalid: Boolean,
+    isEditing: Boolean,
+    enabled: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isInvalid) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(
+            if (isInvalid || isEditing) 2.dp else 1.dp,
+            when {
+                isInvalid -> MaterialTheme.colorScheme.error
+                isEditing -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.outlineVariant
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        batchEntry.customerName
+                            ?: stringResource(R.string.batch_no_customer),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (batchEntry.isNewCustomer) {
+                        Text(
+                            stringResource(R.string.batch_new_customer),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (isEditing) {
+                        Text(
+                            stringResource(R.string.batch_editing),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Text(
+                    batchEntry.totalPoisha?.let { formatMoneyLocale(it) } ?: "—",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            if (batchEntry.productSummary.isNotBlank()) {
+                Text(
+                    batchEntry.productSummary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Text(
+                when (batchEntry.entry.paymentMode) {
+                    DraftPaymentMode.CASH ->
+                        stringResource(R.string.batch_entry_cash)
+                    DraftPaymentMode.CREDIT -> stringResource(
+                        R.string.batch_entry_due,
+                        batchEntry.creditPoisha?.let {
+                            formatMoneyLocale(it)
+                        } ?: "—"
+                    )
+                    DraftPaymentMode.PARTIAL -> stringResource(
+                        R.string.batch_entry_partial,
+                        batchEntry.receivedPoisha?.let {
+                            formatMoneyLocale(it)
+                        } ?: "—",
+                        batchEntry.creditPoisha?.let {
+                            formatMoneyLocale(it)
+                        } ?: "—"
+                    )
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = if ((batchEntry.creditPoisha ?: 0L) > 0L) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
+                }
+            )
+
+            if (isInvalid) {
+                ErrorText(stringResource(R.string.batch_entry_invalid))
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = onEdit, enabled = enabled) {
+                    Text(stringResource(R.string.batch_edit))
+                }
+                TextButton(onClick = onDelete, enabled = enabled) {
+                    Text(
+                        stringResource(R.string.batch_delete),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1492,8 +1833,10 @@ private fun RoundStepButton(
 
 @Composable
 private fun SaleSavedCard(
-    totalPoisha: Long?,
-    creditPoisha: Long?,
+    entryCount: Int,
+    totalPoisha: Long,
+    receivedPoisha: Long,
+    creditPoisha: Long,
     onNewSale: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -1520,27 +1863,36 @@ private fun SaleSavedCard(
                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Text(
-                    stringResource(R.string.new_sale_saved_title),
+                    stringResource(R.string.batch_saved_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
 
-            if (totalPoisha != null) {
-                Text(
-                    stringResource(
-                        R.string.new_sale_saved_total,
-                        formatMoneyLocale(totalPoisha)
-                    )
+            Text(
+                stringResource(
+                    R.string.batch_saved_count,
+                    formatNumberLocale(entryCount.toLong())
                 )
-            }
-
-            if ((creditPoisha ?: 0L) > 0L) {
+            )
+            Text(
+                stringResource(
+                    R.string.batch_saved_total,
+                    formatMoneyLocale(totalPoisha)
+                )
+            )
+            Text(
+                stringResource(
+                    R.string.batch_saved_received,
+                    formatMoneyLocale(receivedPoisha)
+                )
+            )
+            if (creditPoisha > 0L) {
                 Text(
                     stringResource(
-                        R.string.new_sale_saved_due,
-                        formatMoneyLocale(creditPoisha ?: 0L)
+                        R.string.batch_saved_due,
+                        formatMoneyLocale(creditPoisha)
                     ),
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.Bold
